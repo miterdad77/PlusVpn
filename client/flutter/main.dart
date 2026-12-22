@@ -522,7 +522,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
         TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
         const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count('1', tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
       ])),
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 16),
