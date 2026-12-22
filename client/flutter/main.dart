@@ -213,6 +213,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  String? _subscriptionLink() {
+    final content = _profileContent;
+    if (!hasProfile || content == null) return null;
+    try {
+      final dynamic decoded = _profileFormat == 'json' ? jsonDecode(content) : loadYaml(content);
+      if (decoded is! Map) return null;
+      for (final entry in decoded.entries) {
+        final key = entry.key.toString().toLowerCase().replaceAll('-', '_');
+        if (key == 'subscription' || key == 'subscription_url' || key == 'subscriptionurl') {
+          final value = entry.value;
+          if (value is String) {
+            final uri = Uri.tryParse(value.trim());
+            if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
+              return uri.toString();
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Invalid content is rejected during import/edit validation.
+    }
+    return null;
+  }
+
+  Future<void> _copySubscriptionLink() async {
+    final link = _subscriptionLink();
+    if (link == null) {
+      showPlusVpnMessage(tr(
+        'No subscription URL was found in this profile',
+        'آدرس اشتراکی در این پروفایل پیدا نشد',
+      ));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      showPlusVpnMessage(tr('Subscription link copied', 'لینک اشتراک کپی شد'));
+    }
+  }
+
   Future<void> _exportProfile() async {
     if (!hasProfile || _profileContent == null) {
       showPlusVpnMessage(tr('Import a profile before exporting', 'برای خروجی گرفتن ابتدا پروفایل وارد کنید'));
@@ -244,6 +283,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _handleProfileAction(int action) {
     switch (action) {
+      case 2:
+        _copySubscriptionLink();
+        return;
       case 6:
         _exportProfile();
         return;
