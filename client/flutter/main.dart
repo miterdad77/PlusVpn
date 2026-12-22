@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:yaml/yaml.dart';
@@ -212,8 +213,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _exportProfile() async {
+    if (!hasProfile || _profileContent == null) {
+      showPlusVpnMessage(tr('Import a profile before exporting', 'برای خروجی گرفتن ابتدا پروفایل وارد کنید'));
+      return;
+    }
+    final extension = _profileFormat == 'json' ? 'json' : 'yaml';
+    var fileName = selectedProfile.trim();
+    if (fileName.isEmpty || fileName == 'No profile selected') {
+      fileName = 'plusvpn-profile.$extension';
+    } else if (!fileName.toLowerCase().endsWith('.$extension')) {
+      fileName = '$fileName.$extension';
+    }
+    try {
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: tr('Export profile', 'ذخیره فایل پروفایل'),
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: [extension],
+        bytes: Uint8List.fromList(utf8.encode(_profileContent!)),
+      );
+      if (!mounted) return;
+      if (savedPath == null) return;
+      showPlusVpnMessage(tr('Profile exported successfully', 'فایل پروفایل با موفقیت خروجی گرفته شد'));
+    } catch (error) {
+      if (!mounted) return;
+      showPlusVpnMessage(tr('Could not export profile', 'خروجی گرفتن از پروفایل ممکن نشد'));
+    }
+  }
+
   void _handleProfileAction(int action) {
     switch (action) {
+      case 6:
+        _exportProfile();
+        return;
       case 3:
         _editProfile();
         return;
