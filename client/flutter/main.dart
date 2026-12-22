@@ -100,6 +100,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ));
   }
 
+  void _handleProfileAction(int action) {
+    final labelsFa = [
+      'اشتراک‌گذاری', 'اشتراک‌گذاری از طریق QR', 'کپی لینک اشتراک',
+      'ویرایش', 'تغییر نام', 'انتقال به گروه', 'خروجی به عنوان فایل',
+      'پینگ TCP', 'تأخیر واقعی', 'حذف',
+    ];
+    final labelsEn = [
+      'Share', 'Share via QR', 'Copy subscription link', 'Edit',
+      'Rename', 'Move to group', 'Export as file', 'TCP ping',
+      'Real delay', 'Delete',
+    ];
+    if (action == 9) {
+      setState(() => selectedProfile = 'Clifton-Germany.yaml');
+      showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
+      return;
+    }
+    // These entries are presented as requested; their underlying operations
+    // require subscription URLs, parsers, sharing/export integrations or a
+    // live proxy engine and are not falsely reported as completed here.
+    showPlusVpnMessage(persian ? labelsFa[action] : labelsEn[action]);
+  }
+
+  Widget profileMenu() => PopupMenuButton<int>(
+    tooltip: tr('Profile actions', 'عملیات پروفایل'),
+    onSelected: _handleProfileAction,
+    itemBuilder: (context) => [
+      _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
+      _profileMenuItem(1, Icons.qr_code, 'اشتراک‌گذاری از طریق QR', 'Share via QR'),
+      _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
+      _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
+      _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
+      _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
+      _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+      _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
+      _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
+      _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
+    ],
+    icon: const Icon(Icons.more_vert),
+  );
+
+  PopupMenuItem<int> _profileMenuItem(
+    int value, IconData icon, String fa, String en, {bool destructive = false}
+  ) => PopupMenuItem<int>(
+    value: value,
+    child: Row(children: [
+      Icon(icon, size: 20, color: destructive ? const Color(0xFFED1844) : null),
+      const SizedBox(width: 10),
+      Text(tr(en, fa), style: TextStyle(
+        color: destructive ? const Color(0xFFED1844) : null,
+        fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
+      )),
+    ]),
+  );
+
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -174,7 +228,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
-        Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
+        Row(children: [
+          Expanded(child: Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+          profileMenu(),
+        ]),
+        Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
         TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count('1', tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
