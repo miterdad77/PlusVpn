@@ -118,3 +118,59 @@ def test_device_routes_require_authentication():
     assert client.get("/v1/devices").status_code == 401
     response = client.post("/v1/devices", json={"name": "Phone", "public_key": VALID_KEY})
     assert response.status_code == 401
+
+
+def create_pending_device(token, email):
+    response = client.post(
+        "/v1/devices", headers=auth_headers(token),
+        json={"name": "Revocation test device", "public_key": base64.b64encode(email.encode().ljust(32, b"x")[:32]).decode("ascii")},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_revoke_device_deletes_record_after_gateway_success(monkeypatch):
+    from app.routes import devices
+
+    token = register_and_login("revoke-success@example.com")
+    device_id = create_pending_device(token, "revoke-success@example.com")
+    removed = []
+    monkeypatch.setattr(devices, "remove_peer", lambda key: removed.append(key))
+
+    response = client.delete(f"/v1/devices/{device_id}", headers=auth_headers(token))
+    assert response.status_code == 200
+    assert response.json()["status"] == "revoked"
+    assert len(removed) == 1
+    assert client.get("/v1/devices", headers=auth_headers(token)).json()["items"] == []
+
+
+def test_revoke_device_keeps_record_when_gateway_unconfigured(monkeypatch):
+    from app.routes import devices
+
+    token = register_and_login("revoke-unconfigured@example.com")
+    device_id = create_pending_device(token, "revoke-unconfigured@example.com")
+
+    def fail_remove(_key):
+        raise devices.GatewayNotConfigured("gateway unavailable")
+
+    monkeypatch.setattr(devices, "remove_peer", fail_remove)
+    response = client.delete(f"/v1/devices/{device_id}", headers=auth_headers(token))
+    assert response.status_code == 503
+    items = client.get("/v1/devices", headers=auth_headers(token)).json()["items"]
+    assert any(item["id"] == device_id for item in items)
+
+
+def test_revoke_device_keeps_record_when_gateway_removal_fails(monkeypatch):
+    from app.routes import devices
+
+    token = register_and_login("revoke-failure@example.com")
+    device_id = create_pending_device(token, "revoke-failure@example.com")
+
+    def fail_remove(_key):
+        raise devices.GatewayOperationError("gateway command failed")
+
+    monkeypatch.setattr(devices, "remove_peer", fail_remove)
+    response = client.delete(f"/v1/devices/{device_id}", headers=auth_headers(token))
+    assert response.status_code == 502
+    items = client.get("/v1/devices", headers=auth_headers(token)).json()["items"]
+    assert any(item["id"] == device_id for item in items)
