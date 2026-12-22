@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -24,7 +26,64 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  bool connected = false, persian = false;
+  static const MethodChannel _tunnel = MethodChannel('plusvpn/tunnel');
+  static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
+  StreamSubscription<dynamic>? _tunnelSubscription;
+  bool connected = false, persian = false, _tunnelRequestInProgress = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tunnelSubscription = _tunnelEvents.receiveBroadcastStream().listen(
+      _handleTunnelEvent,
+      onError: (_) {
+        // A missing native VPN engine must never be represented as connected.
+        if (mounted) setState(() => connected = false);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _tunnelSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _handleTunnelEvent(dynamic event) {
+    bool? next;
+    if (event is bool) {
+      next = event;
+    } else if (event is Map) {
+      final value = event['connected'] ?? event['isConnected'];
+      if (value is bool) next = value;
+    } else if (event is String) {
+      if (event.toLowerCase() == 'connected') next = true;
+      if (event.toLowerCase() == 'disconnected') next = false;
+    }
+    if (next != null && mounted) setState(() => connected = next!);
+  }
+
+  Future<void> _toggleTunnel() async {
+    if (_tunnelRequestInProgress) return;
+    setState(() => _tunnelRequestInProgress = true);
+    try {
+      await _tunnel.invokeMethod<void>(
+        connected ? 'disconnect' : 'connect',
+        <String, dynamic>{'profile': selectedProfile},
+      );
+      // UI state changes only after an authoritative native tunnel event.
+    } on PlatformException catch (error) {
+      if (mounted) {
+        showPlusVpnMessage(error.message ?? tr('VPN engine is unavailable', 'موتور اتصال VPN در دسترس نیست'));
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        showPlusVpnMessage(tr('VPN engine is not installed on this platform yet', 'موتور VPN هنوز برای این پلتفرم نصب نشده است'));
+      }
+    } finally {
+      if (mounted) setState(() => _tunnelRequestInProgress = false);
+    }
+  }
   String selectedProfile = 'Clifton-Germany.yaml';
   String tr(String en, String fa) => persian ? fa : en;
 
@@ -72,13 +131,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
           pill(tr('Home','خانه')), const SizedBox(width: 8), pill(tr(connected ? 'Connected' : 'Good', connected ? 'متصل' : 'خوب'), color: const Color(0xFF16A765)),
         ])),
-        Positioned(left: 30, top: 100, child: Opacity(opacity: .43, child: const CanadaFlag())),
+        Positioned(left: 105, top: 105, child: Opacity(opacity: .43, child: const CanadaFlag())),
+        Positioned(left: 30, top: 112, child: IgnorePointer(child: AnimatedOpacity(
+          opacity: connected ? 1 : 0,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+          child: const PlusVpnMark(size: 70),
+        ))),
         Positioned(left: 30, top: 195, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Run time','زمان اجرا')), const Text('—', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
         ])),
         Positioned(right: 20, top: 64, child: Column(children: [
-          Container(width: 140, height: 140, decoration: BoxDecoration(shape: BoxShape.circle, color: connected ? const Color(0xFF16A765) : const Color(0xFF526DDB), boxShadow: [BoxShadow(color: const Color(0xFF526DDB).withOpacity(.18), blurRadius: 0, spreadRadius: 10)]),
-            child: Material(color: Colors.transparent, child: InkWell(customBorder: const CircleBorder(), onTap: () => setState(() => connected = !connected), child: const Icon(Icons.power_settings_new, color: Colors.white, size: 48)))),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+            width: 140, height: 140,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF1677F2),
+              boxShadow: [BoxShadow(
+                color: (connected ? const Color(0xFF16A765) : const Color(0xFF526DDB)).withOpacity(connected ? .34 : .18),
+                blurRadius: connected ? 28 : 12,
+                spreadRadius: connected ? 12 : 7,
+              )],
+            ),
+            child: Material(color: Colors.transparent, child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _tunnelRequestInProgress ? null : _toggleTunnel,
+              child: Icon(_tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new, color: Colors.white, size: 48),
+            )),
+          ),
           const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
@@ -109,6 +191,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget mode(String text, IconData icon, bool active) => Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(children: [Icon(icon, color: active ? Colors.white : Colors.indigo), Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600))])));
   Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
   Widget nav(IconData icon, String label, bool active) => Column(children: [Icon(icon, color: active ? const Color(0xFF526DDB) : Colors.blueGrey), Text(label, style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey, fontSize: 12))]);
+}
+
+class PlusVpnMark extends StatelessWidget {
+  const PlusVpnMark({super.key, this.size = 64});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size, height: size,
+    child: CustomPaint(painter: _PlusVpnMarkPainter()),
+  );
+}
+
+class _PlusVpnMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    final bounds = Offset.zero & Size(side, side);
+    final background = Paint()..color = const Color(0xFFED1844);
+    canvas.drawRect(bounds, background);
+
+    final thickness = side * .19;
+    final arm = side * .64;
+    final left = (side - arm) / 2;
+    final top = (side - arm) / 2;
+    final shadow = Paint()
+      ..color = Colors.black.withOpacity(.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+    final white = Paint()..color = Colors.white;
+    final cross = Path()
+      ..addRect(Rect.fromLTWH(left, top + (arm - thickness) / 2, arm, thickness))
+      ..addRect(Rect.fromLTWH(left + (arm - thickness) / 2, top, thickness, arm));
+    canvas.save();
+    canvas.translate(side * .025, side * .035);
+    canvas.drawPath(cross, shadow);
+    canvas.restore();
+    canvas.drawPath(cross, white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class CanadaFlag extends StatelessWidget {
