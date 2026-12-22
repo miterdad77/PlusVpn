@@ -1,27 +1,37 @@
-# PlusVpn
+# PlusVpn — Cross-platform VPN
 
-A modular VPN project workspace. This repository starts with a framework-neutral structure so the backend, client, configuration, deployment, and tests can be developed independently.
+PlusVpn is planned for **Android, iOS, and Windows**. This repository currently contains the initial documentation scaffold; production VPN code has not been implemented yet.
+
+## Cross-platform direction
+
+- **Android:** native Android app and platform VPN APIs.
+- **iOS:** native iOS app and Network Extension VPN APIs, subject to Apple entitlements and App Store requirements.
+- **Windows:** desktop client using supported Windows networking/VPN APIs.
+- **Shared control plane:** common account, configuration provisioning, and service API, independent of client UI.
+- **Protocol:** select a well-reviewed VPN protocol and compatible server implementation before writing connection code. Avoid inventing custom cryptography.
 
 ## Repository layout
 
-- `backend/` — VPN service and API implementation.
-- `client/` — user-facing client application.
-- `config/` — example and documented configuration.
-- `deploy/` — deployment templates and operational guidance.
-- `docs/` — architecture, setup, and security documentation.
-- `tests/` — automated test plans and test code.
+- `backend/` — control-plane API and service.
+- `client/` — client apps and shared client logic.
+- `config/` — safe example configuration and schemas.
+- `deploy/` — deployment templates and operational guides.
+- `docs/` — architecture, platform notes, and security.
+- `tests/` — unit, integration, and platform test plans.
 
-## Getting started
+## Planned milestones
 
-The project is currently a scaffold. No VPN protocol, provider, credentials, or deployment target has been selected yet. Review [the architecture notes](docs/architecture.md) before choosing implementation details.
+1. Confirm protocol, hosting, and account model.
+2. Build backend API and secure configuration provisioning.
+3. Implement Android client and validate tunnel lifecycle.
+4. Implement iOS client with required Network Extension capability.
+5. Implement Windows client and routing/DNS handling.
+6. Add automated tests, leak checks, observability, and release process.
 
 ## Security
 
-- Never commit private keys, passwords, access tokens, or production configuration.
-- Keep local secrets in environment variables or an approved secret manager.
-- Treat example configuration as documentation, not production-ready settings.
-- Review protocol, DNS, IPv6, and kill-switch behavior before a production release.
+Never commit credentials, private keys, tokens, or real user configuration. Use placeholders in examples and a secret manager for deployed services. Before release, test DNS and IPv4/IPv6 behavior, reconnects, failure handling, and traffic leak prevention.
 
-## Status
+## Current status
 
-Initial repository scaffold; implementation is not yet present.
+Documentation scaffold only. No VPN tunnel or production service is running.
