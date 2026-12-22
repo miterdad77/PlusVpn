@@ -30,7 +30,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const MethodChannel _tunnel = MethodChannel('plusvpn/tunnel');
   static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
   StreamSubscription<dynamic>? _tunnelSubscription;
-  bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = true;
+  bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
 
   @override
   void initState() {
@@ -89,7 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) setState(() => _tunnelRequestInProgress = false);
     }
   }
-  String selectedProfile = 'Clifton-Germany.yaml';
+  String selectedProfile = 'No profile selected';
   String? _profileContent;
   String _profileFormat = 'yaml';
   String tr(String en, String fa) => persian ? fa : en;
