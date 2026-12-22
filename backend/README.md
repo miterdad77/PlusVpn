@@ -1,27 +1,32 @@
 # Backend
 
-The backend is the PlusVpn control plane. It manages identity, devices, configuration provisioning, and gateway assignments. It is not intended to proxy user traffic.
+PlusVpn's backend is a **FastAPI control-plane scaffold** for account/device management and VPN configuration provisioning. It does not proxy VPN traffic and does not yet configure WireGuard gateways.
 
-## Proposed stack
+## Local development
 
-Stack selection remains open. Prefer a maintained web framework with typed request/response schemas, HTTPS, structured logging, rate limiting, and automated tests.
+Requires Python 3.11+.
 
-## Proposed responsibilities
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-- authenticate users and authorize device operations;
-- register client WireGuard public keys and device records;
-- allocate tunnel IPs and select approved gateways;
-- provision/remove WireGuard peers on gateways via a restricted management interface;
-- issue client configuration metadata without exposing server private keys;
-- support device revocation, key rotation, health checks, and audit events.
+Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
-## Security requirements
+## Current endpoints
 
-- Store client public keys only; client private keys are generated and kept on devices.
-- Protect gateway private keys with host permissions or a secret manager.
-- Never log tokens, private keys, or full sensitive configurations.
-- Enforce per-user/device limits, input validation, rate limits, and least privilege.
-- Keep gateway management isolated from the public API.
-- Require authenticated, authorized operations and safe error responses.
+- `GET /` — scaffold status.
+- `GET /v1/health` — health check.
+- `GET /v1/devices` — placeholder device list.
+- `POST /v1/devices` — validates a basic enrollment payload; does not persist or provision a peer.
+- `DELETE /v1/devices/{device_id}` — intentionally returns 501 until authentication, ownership checks, persistence, and gateway revocation are implemented.
 
-See [WireGuard architecture proposal](../docs/wireguard-architecture.md). This is documentation only; the backend has not been implemented.
+## Important limitations
+
+Authentication, database persistence, device ownership, rate limiting, production CORS, and WireGuard gateway provisioning are not implemented. Do not expose this scaffold to the public internet or treat it as a production VPN service.
+
+Client private keys must remain on the device. Only public keys should be sent to the backend.
