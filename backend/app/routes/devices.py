@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Device, User
 from app.routes.auth import get_current_user
+from app.gateway import GatewayNotConfigured, GatewayOperationError, provision_peer, remove_peer
 
 router = APIRouter()
 
@@ -29,14 +30,33 @@ def enroll_device(payload: DeviceEnrollment, db: Session = Depends(get_db),
     db.add(device)
     db.commit()
     db.refresh(device)
-    return {"id": device.id, "name": device.name, "public_key": device.public_key,
-            "status": device.status, "note": "Stored in database; gateway peer provisioning is not yet enabled."}
 
-@router.delete("/{device_id}", status_code=501)
+    try:
+        provision_peer(device.public_key, device.id)
+    except GatewayNotConfigured:
+        return {"id": device.id, "name": device.name, "public_key": device.public_key,
+                "status": "pending", "note": "Saved; gateway is not configured, so peer was not provisioned."}
+    except GatewayOperationError:
+        return {"id": device.id, "name": device.name, "public_key": device.public_key,
+                "status": "pending", "note": "Saved; gateway provisioning failed. Check gateway configuration before retrying."}
+
+    device.status = "active"
+    db.commit()
+    return {"id": device.id, "name": device.name, "public_key": device.public_key,
+            "status": "active", "note": "Peer provisioned on the configured WireGuard gateway."}
+
+@router.delete("/{device_id}")
 def revoke_device(device_id: int, db: Session = Depends(get_db),
                   user: User = Depends(get_current_user)):
     device = db.query(Device).filter(Device.id == device_id, Device.owner_id == user.id).first()
     if device is None:
         raise HTTPException(status_code=404, detail="Device not found")
-    # Keep revocation disabled until WireGuard gateway removal is implemented atomically.
-    raise HTTPException(status_code=501, detail="Gateway peer revocation is not implemented yet")
+    try:
+        remove_peer(device.public_key)
+    except GatewayNotConfigured:
+        raise HTTPException(status_code=503, detail="Gateway is not configured; device was not revoked")
+    except GatewayOperationError:
+        raise HTTPException(status_code=502, detail="Gateway peer removal failed; device was not revoked")
+    db.delete(device)
+    db.commit()
+    return {"id": device_id, "status": "revoked"}
