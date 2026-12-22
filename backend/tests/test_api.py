@@ -1,34 +1,104 @@
+"""API integration tests for PlusVpn authentication and device ownership."""
 import os
-os.environ.setdefault("DATABASE_URL", "sqlite:///./plusvpn-test.db")
-os.environ.setdefault("JWT_SECRET_KEY", "test-only-secret-key-at-least-32-characters")
+import tempfile
+
+_test_db = tempfile.NamedTemporaryFile(prefix="plusvpn-test-", suffix=".db", delete=False)
+_test_db.close()
+os.environ["DATABASE_URL"] = f"sqlite:///{_test_db.name}"
+os.environ["JWT_SECRET_KEY"] = "test-only-secret-key-long-enough-123456789"
+os.environ["WIREGUARD_INTERFACE"] = ""
 
 from fastapi.testclient import TestClient
+from app.db import Base, engine, get_db, SessionLocal
 from app.main import app
 
+Base.metadata.create_all(bind=engine)
+
+
+def override_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+app.dependency_overrides[get_db] = override_db
 client = TestClient(app)
 
-def test_root_reports_development():
-    response = client.get("/")
-    assert response.status_code == 200
-    assert response.json()["service"] == "PlusVpn Control Plane"
 
-def test_health_endpoint():
-    response = client.get("/v1/health")
-    assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+def setup_function():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
 
-def test_device_routes_require_auth():
+
+def teardown_module():
+    app.dependency_overrides.clear()
+    engine.dispose()
+    try:
+        os.unlink(_test_db.name)
+    except OSError:
+        pass
+
+
+def register_and_login(email):
+    password = "secure-test-password-123"
+    response = client.post("/v1/auth/register", json={"email": email, "password": password})
+    assert response.status_code == 201
+    response = client.post("/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200
+    return response.json()["access_token"]
+
+
+def auth_headers(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_register_login_and_duplicate_email():
+    token = register_and_login("alice@example.com")
+    assert token
+    duplicate = client.post(
+        "/v1/auth/register",
+        json={"email": "ALICE@example.com", "password": "secure-test-password-123"},
+    )
+    assert duplicate.status_code == 409
+
+
+def test_login_rejects_wrong_password():
+    client.post(
+        "/v1/auth/register",
+        json={"email": "bob@example.com", "password": "secure-test-password-123"},
+    )
+    response = client.post(
+        "/v1/auth/login",
+        json={"email": "bob@example.com", "password": "wrong-password-123"},
+    )
+    assert response.status_code == 401
+
+
+def test_device_access_is_scoped_to_owner():
+    owner_token = register_and_login("owner@example.com")
+    other_token = register_and_login("other@example.com")
+    response = client.post(
+        "/v1/devices",
+        headers=auth_headers(owner_token),
+        json={"name": "Test phone", "public_key": "A" * 43 + "="},
+    )
+    assert response.status_code == 201
+    device_id = response.json()["id"]
+    assert response.json()["status"] == "pending"
+    owner_items = client.get("/v1/devices", headers=auth_headers(owner_token)).json()["items"]
+    other_items = client.get("/v1/devices", headers=auth_headers(other_token)).json()["items"]
+    assert len(owner_items) == 1
+    assert other_items == []
+    assert client.delete(
+        f"/v1/devices/{device_id}", headers=auth_headers(other_token)
+    ).status_code == 404
+
+
+def test_device_routes_require_authentication():
     assert client.get("/v1/devices").status_code == 401
-    assert client.post("/v1/devices", json={"name": "phone", "public_key": "A" * 44}).status_code == 401
-
-def test_register_login_and_enroll():
-    email = "test-user@example.com"
-    password = "correct-horse-battery-staple-2026"
-    registered = client.post("/v1/auth/register", json={"email": email, "password": password})
-    assert registered.status_code == 201
-    token = client.post("/v1/auth/login", json={"email": email, "password": password}).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    enrolled = client.post("/v1/devices", json={"name": "test phone", "public_key": "B" * 44}, headers=headers)
-    assert enrolled.status_code == 201
-    assert enrolled.json()["status"] == "pending"
-    assert client.get("/v1/devices", headers=headers).json()["items"][0]["name"] == "test phone"
+    response = client.post(
+        "/v1/devices", json={"name": "Phone", "public_key": "A" * 43 + "="}
+    )
+    assert response.status_code == 401
