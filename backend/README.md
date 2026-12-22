@@ -1,10 +1,10 @@
-# Backend
+# PlusVpn Backend
 
-PlusVpn's backend is a **FastAPI control-plane scaffold** for account/device management and VPN configuration provisioning. It does not proxy VPN traffic and does not yet configure WireGuard gateways.
+FastAPI control-plane starter with SQLite/SQLAlchemy persistence, Argon2 password hashing, JWT bearer authentication, and user-scoped device enrollment. This API does **not** carry VPN traffic and does not yet configure WireGuard gateways.
 
-## Local development
+## Local setup
 
-Requires Python 3.11+.
+Python 3.11+:
 
 ```bash
 cd backend
@@ -12,21 +12,26 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env
+# Set JWT_SECRET_KEY to a long, unique random value before using login.
 uvicorn app.main:app --reload
 ```
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
-## Current endpoints
+## Endpoints
 
-- `GET /` — scaffold status.
-- `GET /v1/health` — health check.
-- `GET /v1/devices` — placeholder device list.
-- `POST /v1/devices` — validates a basic enrollment payload; does not persist or provision a peer.
-- `DELETE /v1/devices/{device_id}` — intentionally returns 501 until authentication, ownership checks, persistence, and gateway revocation are implemented.
+- `GET /` and `GET /v1/health` — status and health.
+- `POST /v1/auth/register` — create account (minimum 12-character password).
+- `POST /v1/auth/login` — returns short-lived JWT bearer token.
+- `GET /v1/devices` — authenticated, current-user device list.
+- `POST /v1/devices` — authenticated enrollment, persist device name and WireGuard public key.
+- `DELETE /v1/devices/{device_id}` — authenticated ownership lookup, but returns 501 until gateway peer removal is safely implemented.
 
-## Important limitations
+## Security notes / limitations
 
-Authentication, database persistence, device ownership, rate limiting, production CORS, and WireGuard gateway provisioning are not implemented. Do not expose this scaffold to the public internet or treat it as a production VPN service.
-
-Client private keys must remain on the device. Only public keys should be sent to the backend.
+- Client private keys must stay on the client. API accepts public keys only.
+- Passwords are hashed using Argon2; JWT signing requires `JWT_SECRET_KEY` configured outside source control.
+- SQLite and automatic table creation are for development. Use PostgreSQL and Alembic migrations for production.
+- Add email verification, password reset, rate limiting, abuse controls, audit logs, TLS, secure secret management, and reviewed production CORS before launch.
+- Gateway orchestration is not implemented. Do not expose this starter service publicly or call it a production VPN.
