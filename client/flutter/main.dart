@@ -32,6 +32,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
   StreamSubscription<dynamic>? _tunnelSubscription;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
+  int _activeTab = 0;
 
   @override
   void initState() {
@@ -463,6 +464,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
     child: Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
+      if (_activeTab == 0) ...[
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() => persian = !persian), child: Text(persian ? 'English' : 'فارسی'))),
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
@@ -552,10 +554,224 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
         ])),
       ],
+
+      ] else if (_activeTab == 1) ...[
+        _proxiesTab(),
+      ] else if (_activeTab == 2) ...[
+        _profilesTab(),
+      ] else ...[
+        _toolsTab(),
+      ],
       const SizedBox(height: 14),
-      panel(Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [nav(Icons.dashboard, tr('Dashboard','داشبورد'), true), nav(Icons.language, tr('Proxies','پروکسی‌ها'), false), nav(Icons.description, tr('Profiles','پروفایل‌ها'), false), nav(Icons.work, tr('Tools','ابزارها'), false)])),
+      panel(Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        nav(Icons.dashboard, tr('Dashboard','داشبورد'), 0),
+        nav(Icons.language, tr('Proxies','پروکسی‌ها'), 1),
+        nav(Icons.description, tr('Profiles','پروفایل‌ها'), 2),
+        nav(Icons.work, tr('Tools','ابزارها'), 3),
+      ])),
     ]))),
   );
+
+  Widget _sectionHeader(IconData icon, String title, String subtitle) =>
+    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(width: 44, height: 44,
+        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: const Color(0xFF526DDB))),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(color: Colors.blueGrey, fontSize: 13)),
+      ])),
+    ]);
+
+  Widget _emptyState(IconData icon, String title, String subtitle, {Widget? action}) =>
+    panel(SizedBox(width: double.infinity, child: Column(children: [
+      const SizedBox(height: 18),
+      Container(width: 76, height: 76,
+        decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
+        child: Icon(icon, size: 36, color: const Color(0xFF526DDB))),
+      const SizedBox(height: 14),
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.blueGrey)),
+      if (action != null) ...[const SizedBox(height: 16), action],
+      const SizedBox(height: 10),
+    ])));
+
+  Widget _proxiesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.language, tr('Proxies', 'پروکسی‌ها'),
+      tr('Your imported proxy endpoints', 'فهرست اتصال‌های پروکسی واردشده')),
+    const SizedBox(height: 18),
+    panel(Row(children: [
+      Expanded(child: _statTile(tr('Total proxies','تعداد پروکسی‌ها'), _configurations.length.toString(), Icons.dns_outlined)),
+      const SizedBox(width: 10),
+      Expanded(child: _statTile(tr('Selected','انتخاب‌شده'), _configurations.isEmpty ? '—' : '1', Icons.check_circle_outline)),
+    ])),
+    const SizedBox(height: 16),
+    if (_configurations.isEmpty)
+      _emptyState(Icons.public_off, tr('No proxies yet','هنوز پروکسی‌ای وجود ندارد'),
+        tr('Import a YAML or JSON profile to see its proxy list here.', 'برای نمایش فهرست، یک پروفایل YAML یا JSON وارد کنید.'),
+        action: FilledButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open),
+          label: Text(tr('Import profile','وارد کردن پروفایل'))))
+    else
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading(Icons.dns_outlined, tr('Available configurations','کانفیگ‌های موجود')),
+        const SizedBox(height: 8),
+        for (var i = 0; i < _configurations.length; i++)
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => setState(() => _selectedConfigurationIndex = i),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: i == _selectedConfigurationIndex ? const Color(0xFFE9ECFF) : const Color(0xFFF7F8FD),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : const Color(0xFFEDEFF7)),
+              ),
+              child: Row(children: [
+                CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 48, height: 31),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(_configurations[i]['country'] ?? tr('Country not specified','کشور مشخص نشده'),
+                    style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                ])),
+                if (i == _selectedConfigurationIndex)
+                  const Icon(Icons.check_circle, color: Color(0xFF526DDB)),
+              ]),
+            ),
+          ),
+      ])),
+    const SizedBox(height: 16),
+    panel(Row(children: [
+      const Icon(Icons.info_outline, color: Colors.blueGrey),
+      const SizedBox(width: 10),
+      Expanded(child: Text(tr('Selecting an item changes the dashboard flag. Tunnel routing is not connected to this selector yet.',
+        'انتخاب هر مورد پرچم داشبورد را تغییر می‌دهد؛ انتخاب مسیر هنوز به موتور تونل متصل نیست.'),
+        style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
+    ])),
+  ]);
+
+  Widget _profilesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.description_outlined, tr('Profiles', 'پروفایل‌ها'),
+      tr('Manage imported connection profiles', 'مدیریت پروفایل‌های اتصال واردشده')),
+    const SizedBox(height: 18),
+    if (!hasProfile)
+      _emptyState(Icons.folder_open_outlined, tr('No profile imported','پروفایلی وارد نشده'),
+        tr('Add a YAML or JSON profile to manage its configurations.', 'برای مدیریت کانفیگ‌ها یک پروفایل YAML یا JSON اضافه کنید.'),
+        action: FilledButton.icon(onPressed: importProfile, icon: const Icon(Icons.add),
+          label: Text(tr('Import profile','وارد کردن پروفایل'))))
+    else ...[
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 48, height: 48,
+            decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(15)),
+            child: const Icon(Icons.insert_drive_file_outlined, color: Color(0xFF526DDB), size: 26)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(selectedProfile, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(tr('Imported profile','پروفایل واردشده'), style: const TextStyle(color: Colors.blueGrey, fontSize: 12)),
+          ])),
+          profileMenu(),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          Expanded(child: _statTile(tr('Configurations','کانفیگ‌ها'), _configurations.length.toString(), Icons.dns_outlined)),
+          const SizedBox(width: 10),
+          Expanded(child: _statTile(tr('Format','فرمت'), _profileFormat.toUpperCase(), Icons.code)),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: _editProfile, icon: const Icon(Icons.edit_outlined),
+            label: Text(tr('Edit','ویرایش')))),
+          const SizedBox(width: 10),
+          Expanded(child: OutlinedButton.icon(onPressed: _exportProfile, icon: const Icon(Icons.file_download_outlined),
+            label: Text(tr('Export','خروجی')))),
+        ]),
+      ])),
+      const SizedBox(height: 16),
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading(Icons.tune, tr('Profile actions','عملیات پروفایل')),
+        const SizedBox(height: 8),
+        _actionRow(Icons.drive_file_rename_outline, tr('Rename profile','تغییر نام پروفایل'), _renameProfile),
+        _actionRow(Icons.delete_outline, tr('Remove profile','حذف پروفایل'), _deleteProfile, destructive: true),
+      ])),
+    ],
+  ]);
+
+  Widget _toolsTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.handyman_outlined, tr('Tools', 'ابزارها'),
+      tr('Network diagnostics and app utilities', 'ابزارهای کمکی و عیب‌یابی شبکه')),
+    const SizedBox(height: 18),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.network_check, tr('Network diagnostics','عیب‌یابی شبکه')),
+      const SizedBox(height: 12),
+      _toolTile(Icons.network_ping, tr('TCP ping','پینگ TCP'),
+        tr('Measure reachability of a selected endpoint','بررسی دسترسی به یک مقصد انتخاب‌شده'),
+        () => showPlusVpnMessage(tr('TCP ping requires an active proxy engine','پینگ TCP به موتور پروکسی فعال نیاز دارد'))),
+      _toolTile(Icons.timer_outlined, tr('Real delay','تأخیر واقعی'),
+        tr('Measure latency through the active tunnel','اندازه‌گیری تأخیر از مسیر تونل فعال'),
+        () => showPlusVpnMessage(tr('Real delay is unavailable until the tunnel engine is integrated','اندازه‌گیری تأخیر پس از اتصال موتور تونل فعال می‌شود'))),
+    ])),
+    const SizedBox(height: 16),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.settings_outlined, tr('Application','برنامه')),
+      const SizedBox(height: 12),
+      _toolTile(Icons.translate, tr('Language','زبان'),
+        tr('Switch between Persian and English','تغییر زبان فارسی و انگلیسی'),
+        () => setState(() => persian = !persian),
+        trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
+      _toolTile(Icons.info_outline, tr('About PlusVPN','درباره PlusVPN'),
+        tr('App information and connection status','اطلاعات برنامه و وضعیت اتصال'),
+        () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('PlusVPN'),
+          content: Text(tr('VPN client interface. Native tunnel integration is still pending.',
+            'رابط کاربری کلاینت VPN؛ اتصال بومی تونل هنوز پیاده‌سازی نشده است.')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close','بستن')))],
+        ))),
+    ])),
+  ]);
+
+  Widget _statTile(String label, String value, IconData icon) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(color: const Color(0xFFF3F5FF), borderRadius: BorderRadius.circular(18)),
+    child: Row(children: [
+      Icon(icon, color: const Color(0xFF526DDB), size: 21),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+      ])),
+    ]),
+  );
+
+  Widget _actionRow(IconData icon, String label, VoidCallback action, {bool destructive = false}) =>
+    ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: destructive ? const Color(0xFFED1844) : const Color(0xFF526DDB)),
+      title: Text(label, style: TextStyle(color: destructive ? const Color(0xFFED1844) : null,
+        fontWeight: FontWeight.w600)),
+      trailing: const Icon(Icons.chevron_right, color: Colors.blueGrey),
+      onTap: action,
+    );
+
+  Widget _toolTile(IconData icon, String title, String subtitle, VoidCallback action, {Widget? trailing}) =>
+    ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+      leading: Container(width: 42, height: 42,
+        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: const Color(0xFF526DDB))),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+      trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.blueGrey),
+      onTap: action,
+    );
 
   Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
@@ -563,7 +779,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget speedCard(IconData icon, String text, {bool red = false}) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: red ? Colors.redAccent : Colors.indigo), Text(text), const Text('0 B/s', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)), const Text('Total 0 B')]));
   Widget mode(String text, IconData icon, bool active) => Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(children: [Icon(icon, color: active ? Colors.white : Colors.indigo), Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600))])));
   Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
-  Widget nav(IconData icon, String label, bool active) => Column(children: [Icon(icon, color: active ? const Color(0xFF526DDB) : Colors.blueGrey), Text(label, style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey, fontSize: 12))]);
+  Widget nav(IconData icon, String label, int index) {
+    final active = _activeTab == index;
+    return Expanded(child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => setState(() => _activeTab = index),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: active ? const Color(0xFF526DDB) : Colors.blueGrey),
+          const SizedBox(height: 3),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey,
+              fontSize: 12, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+        ]),
+      ),
+    ));
+  }
 }
 
 class PlusVpnMark extends StatelessWidget {
