@@ -97,17 +97,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedConfigurationIndex = 0;
 
   String? get _selectedCountryCode {
-    if (_configurations.isEmpty ||
-        _selectedConfigurationIndex < 0 ||
+    if (_configurations.isEmpty || _selectedConfigurationIndex < 0 ||
         _selectedConfigurationIndex >= _configurations.length) return null;
     return _configurations[_selectedConfigurationIndex]['country'];
   }
 
   String? _countryCodeFrom(dynamic value) {
     if (value == null) return null;
-    final raw = value.toString().trim();
-    final upper = raw.toUpperCase();
-    if (RegExp(r'^[A-Z]{2}  String tr(String en, String fa) => persian ? fa : en;
+    final upper = value.toString().trim().toUpperCase();
+    if (RegExp(r'^[A-Z]{2}$').hasMatch(upper)) return upper;
+    const names = <String, String>{
+      'UNITED STATES': 'US', 'USA': 'US', 'AMERICA': 'US',
+      'UNITED KINGDOM': 'GB', 'UK': 'GB', 'BRITAIN': 'GB',
+      'GERMANY': 'DE', 'DEUTSCHLAND': 'DE', 'NETHERLANDS': 'NL',
+      'HOLLAND': 'NL', 'FRANCE': 'FR', 'CANADA': 'CA', 'JAPAN': 'JP',
+      'SINGAPORE': 'SG', 'TURKEY': 'TR', 'TÜRKIYE': 'TR', 'TURKIYE': 'TR',
+      'SWITZERLAND': 'CH', 'SWEDEN': 'SE', 'FINLAND': 'FI', 'NORWAY': 'NO',
+      'ITALY': 'IT', 'SPAIN': 'ES', 'AUSTRALIA': 'AU', 'RUSSIA': 'RU',
+      'RUSSIAN FEDERATION': 'RU', 'POLAND': 'PL',
+      'UNITED ARAB EMIRATES': 'AE', 'UAE': 'AE', 'HONG KONG': 'HK',
+      'SOUTH KOREA': 'KR', 'KOREA': 'KR', 'INDIA': 'IN', 'BRAZIL': 'BR',
+    };
+    return names[upper];
+  }
+
+  List<Map<String, String>> _extractConfigurations(dynamic decoded) {
+    dynamic rawList;
+    if (decoded is Map) rawList = decoded['proxies'] ?? decoded['outbounds'];
+    if (rawList is! List) return [];
+    final result = <Map<String, String>>[];
+    for (var i = 0; i < rawList.length; i++) {
+      final item = rawList[i];
+      if (item is! Map) continue;
+      dynamic read(Iterable<String> keys) {
+        for (final entry in item.entries) {
+          if (keys.contains(entry.key.toString().toLowerCase())) return entry.value;
+        }
+        return null;
+      }
+      final name = (read(['name', 'tag', 'remarks']) ?? 'Config ${i + 1}').toString();
+      final country = _countryCodeFrom(read(['country_code', 'country', 'countrycode', 'region']));
+      result.add({'name': name, if (country != null) 'country': country});
+    }
+    return result;
+  }
+
+  void _refreshConfigurations(String content, String format) {
+    try {
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      _configurations = _extractConfigurations(decoded);
+      _selectedConfigurationIndex = 0;
+    } catch (_) {
+      _configurations = [];
+      _selectedConfigurationIndex = 0;
+    }
+  }
+
+  String _flagEmoji(String? countryCode) {
+    if (countryCode == null || countryCode.length != 2) return '🌐';
+    return String.fromCharCodes(countryCode.toUpperCase().codeUnits
+        .map((unit) => 0x1F1E6 + unit - 0x41));
+  }
+  String tr(String en, String fa) => persian ? fa : en;
 
   void showPlusVpnMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -420,7 +471,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ])),
         Positioned(left: 105, top: 105, child: Opacity(
           opacity: .43,
-          child: CountryFlag(countryCode: _selectedCountryCode, emoji: _flagEmoji(_selectedCountryCode), width: 190, height: 72),
+          child: CountryFlag(emoji: _flagEmoji(_selectedCountryCode), width: 190, height: 72),
         )),
         Positioned(left: 30, top: 112, child: IgnorePointer(child: AnimatedOpacity(
           opacity: connected ? 1 : 0,
@@ -488,16 +539,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 decoration: BoxDecoration(
                   color: i == _selectedConfigurationIndex ? const Color(0xFFE9ECFF) : const Color(0xFFF7F8FD),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : Colors.transparent,
-                  ),
+                  border: Border.all(color: i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : Colors.transparent),
                 ),
                 child: Row(children: [
-                  CountryFlag(
-                    countryCode: _configurations[i]['country'],
-                    emoji: _flagEmoji(_configurations[i]['country']),
-                    width: 42, height: 27,
-                  ),
+                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 42, height: 27),
                   const SizedBox(width: 12),
                   Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   if (i == _selectedConfigurationIndex)
@@ -563,15 +608,8 @@ class _PlusVpnMarkPainter extends CustomPainter {
 }
 
 class CountryFlag extends StatelessWidget {
-  const CountryFlag({
-    super.key,
-    required this.countryCode,
-    required this.emoji,
-    this.width = 48,
-    this.height = 30,
-  });
+  const CountryFlag({super.key, required this.emoji, this.width = 48, this.height = 30});
 
-  final String? countryCode;
   final String emoji;
   final double width;
   final double height;
@@ -588,487 +626,6 @@ class CountryFlag extends StatelessWidget {
       boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 3, offset: Offset(0, 1))],
     ),
     clipBehavior: Clip.antiAlias,
-    child: Text(
-      emoji,
-      style: TextStyle(fontSize: height * .78, height: 1),
-      textAlign: TextAlign.center,
-    ),
+    child: Text(emoji, style: TextStyle(fontSize: height * .78, height: 1), textAlign: TextAlign.center),
   );
-}
-).hasMatch(upper)) return upper;
-    const names = <String, String>{
-      'UNITED STATES': 'US', 'USA': 'US', 'AMERICA': 'US',
-      'UNITED KINGDOM': 'GB', 'UK': 'GB', 'BRITAIN': 'GB',
-      'GERMANY': 'DE', 'DEUTSCHLAND': 'DE',
-      'NETHERLANDS': 'NL', 'HOLLAND': 'NL',
-      'FRANCE': 'FR', 'CANADA': 'CA', 'JAPAN': 'JP',
-      'SINGAPORE': 'SG', 'TURKEY': 'TR', 'TÜRKIYE': 'TR',
-      'TURKIYE': 'TR', 'SWITZERLAND': 'CH', 'SWEDEN': 'SE',
-      'FINLAND': 'FI', 'NORWAY': 'NO', 'ITALY': 'IT',
-      'SPAIN': 'ES', 'AUSTRALIA': 'AU', 'RUSSIA': 'RU',
-      'RUSSIAN FEDERATION': 'RU', 'POLAND': 'PL',
-      'UNITED ARAB EMIRATES': 'AE', 'UAE': 'AE',
-      'HONG KONG': 'HK', 'SOUTH KOREA': 'KR',
-      'KOREA': 'KR', 'INDIA': 'IN', 'BRAZIL': 'BR',
-    };
-    return names[upper];
-  }
-
-  List<Map<String, String>> _extractConfigurations(dynamic decoded) {
-    dynamic rawList;
-    if (decoded is Map) rawList = decoded['proxies'] ?? decoded['outbounds'];
-    if (rawList is! List) return [];
-    final result = <Map<String, String>>[];
-    for (var i = 0; i < rawList.length; i++) {
-      final item = rawList[i];
-      if (item is! Map) continue;
-      dynamic read(Iterable<String> keys) {
-        for (final entry in item.entries) {
-          if (keys.contains(entry.key.toString().toLowerCase())) return entry.value;
-        }
-        return null;
-      }
-      final name = (read(['name', 'tag', 'remarks']) ?? 'Config ${i + 1}').toString();
-      final country = _countryCodeFrom(
-        read(['country_code', 'country', 'countrycode', 'region']),
-      );
-      result.add({'name': name, if (country != null) 'country': country});
-    }
-    return result;
-  }
-
-  void _refreshConfigurations(String content, String format) {
-    try {
-      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
-      final entries = _extractConfigurations(decoded);
-      _configurations = entries;
-      _selectedConfigurationIndex = 0;
-    } catch (_) {
-      _configurations = [];
-      _selectedConfigurationIndex = 0;
-    }
-  }
-
-  String _flagEmoji(String? countryCode) {
-    if (countryCode == null || countryCode.length != 2) return '🌐';
-    return String.fromCharCodes(countryCode.toUpperCase().codeUnits
-        .map((unit) => 0x1F1E6 + unit - 0x41));
-  }
-  String tr(String en, String fa) => persian ? fa : en;
-
-  void showPlusVpnMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-      backgroundColor: const Color(0xFFED1844),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      duration: const Duration(seconds: 3),
-    ));
-  }
-
-  Future<void> _renameProfile() async {
-    if (!hasProfile) return;
-    final controller = TextEditingController(text: selectedProfile);
-    final renamed = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Rename profile', 'تغییر نام پروفایل')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(labelText: tr('Profile name', 'نام پروفایل')),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'انصراف'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: Text(tr('Save', 'ذخیره'))),
-        ],
-      ),
-    );
-    final value = renamed?.trim();
-    if (value != null && value.isNotEmpty && mounted) {
-      setState(() => selectedProfile = value);
-      showPlusVpnMessage(tr('Profile name updated', 'نام پروفایل تغییر کرد'));
-    }
-    controller.dispose();
-  }
-
-  bool _validateProfile(String content, String format) {
-    try {
-      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
-      return decoded is Map || decoded is List;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _editProfile() async {
-    if (!hasProfile || _profileContent == null) {
-      showPlusVpnMessage(tr('Import a YAML or JSON profile to edit it', 'برای ویرایش، ابتدا پروفایل YAML یا JSON وارد کنید'));
-      return;
-    }
-    final controller = TextEditingController(text: _profileContent);
-    final edited = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Edit profile', 'ویرایش پروفایل')),
-        content: SizedBox(
-          width: 560,
-          child: TextField(
-            controller: controller,
-            autofocus: true,
-            minLines: 10,
-            maxLines: 18,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              hintText: tr('Paste profile content', 'محتوای پروفایل را وارد کنید'),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'انصراف'))),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: Text(tr('Save', 'ذخیره'))),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (edited == null || !mounted) return;
-    if (!_validateProfile(edited, _profileFormat)) {
-      showPlusVpnMessage(tr('Invalid profile syntax; changes were not saved', 'ساختار پروفایل معتبر نیست؛ تغییرات ذخیره نشد'));
-      return;
-    }
-    setState(() => _profileContent = edited);
-    showPlusVpnMessage(tr('Profile content updated', 'محتوای پروفایل به‌روزرسانی شد'));
-  }
-
-  Future<void> _deleteProfile() async {
-    if (!hasProfile) return;
-    if (connected) {
-      showPlusVpnMessage(tr('Disconnect before removing the active profile', 'برای حذف پروفایل فعال ابتدا اتصال را قطع کنید'));
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Delete profile?', 'حذف پروفایل؟')),
-        content: Text(tr('This removes the profile from the current app view.', 'این کار پروفایل را از فهرست فعلی برنامه حذف می‌کند.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Cancel', 'انصراف'))),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(tr('Delete', 'حذف'), style: const TextStyle(color: Color(0xFFED1844))),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      setState(() {
-        hasProfile = false;
-        selectedProfile = tr('No profile selected', 'پروفایلی انتخاب نشده');
-      });
-      showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
-    }
-  }
-
-  String? _subscriptionLink() {
-    final content = _profileContent;
-    if (!hasProfile || content == null) return null;
-    try {
-      final dynamic decoded = _profileFormat == 'json' ? jsonDecode(content) : loadYaml(content);
-      if (decoded is! Map) return null;
-      for (final entry in decoded.entries) {
-        final key = entry.key.toString().toLowerCase().replaceAll('-', '_');
-        if (key == 'subscription' || key == 'subscription_url' || key == 'subscriptionurl') {
-          final value = entry.value;
-          if (value is String) {
-            final uri = Uri.tryParse(value.trim());
-            if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
-              return uri.toString();
-            }
-          }
-        }
-      }
-    } catch (_) {
-      // Invalid content is rejected during import/edit validation.
-    }
-    return null;
-  }
-
-  Future<void> _copySubscriptionLink() async {
-    final link = _subscriptionLink();
-    if (link == null) {
-      showPlusVpnMessage(tr(
-        'No subscription URL was found in this profile',
-        'آدرس اشتراکی در این پروفایل پیدا نشد',
-      ));
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: link));
-    if (mounted) {
-      showPlusVpnMessage(tr('Subscription link copied', 'لینک اشتراک کپی شد'));
-    }
-  }
-
-  Future<void> _exportProfile() async {
-    if (!hasProfile || _profileContent == null) {
-      showPlusVpnMessage(tr('Import a profile before exporting', 'برای خروجی گرفتن ابتدا پروفایل وارد کنید'));
-      return;
-    }
-    final extension = _profileFormat == 'json' ? 'json' : 'yaml';
-    var fileName = selectedProfile.trim();
-    if (fileName.isEmpty || fileName == 'No profile selected') {
-      fileName = 'plusvpn-profile.$extension';
-    } else if (!fileName.toLowerCase().endsWith('.$extension')) {
-      fileName = '$fileName.$extension';
-    }
-    try {
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: tr('Export profile', 'ذخیره فایل پروفایل'),
-        fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: [extension],
-        bytes: Uint8List.fromList(utf8.encode(_profileContent!)),
-      );
-      if (!mounted) return;
-      if (savedPath == null) return;
-      showPlusVpnMessage(tr('Profile exported successfully', 'فایل پروفایل با موفقیت خروجی گرفته شد'));
-    } catch (error) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('Could not export profile', 'خروجی گرفتن از پروفایل ممکن نشد'));
-    }
-  }
-
-  void _handleProfileAction(int action) {
-    switch (action) {
-      case 2:
-        _copySubscriptionLink();
-        return;
-      case 6:
-        _exportProfile();
-        return;
-      case 3:
-        _editProfile();
-        return;
-      case 4:
-        _renameProfile();
-        return;
-      case 9:
-        _deleteProfile();
-        return;
-      default:
-        final labelsFa = [
-          'اشتراک‌گذاری', 'اشتراک‌گذاری از طریق QR', 'کپی لینک اشتراک',
-          'ویرایش', 'تغییر نام', 'انتقال به گروه', 'خروجی به عنوان فایل',
-          'پینگ TCP', 'تأخیر واقعی', 'حذف',
-        ];
-        final labelsEn = [
-          'Share', 'Share via QR', 'Copy subscription link', 'Edit',
-          'Rename', 'Move to group', 'Export as file', 'TCP ping',
-          'Real delay', 'Delete',
-        ];
-        // Remaining actions need subscription metadata, a profile parser,
-        // export/share support or a running proxy engine.
-        showPlusVpnMessage(persian ? labelsFa[action] : labelsEn[action]);
-    }
-  }
-
-  Widget profileMenu() => PopupMenuButton<int>(
-    tooltip: tr('Profile actions', 'عملیات پروفایل'),
-    onSelected: _handleProfileAction,
-    itemBuilder: (context) => [
-      _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
-      _profileMenuItem(1, Icons.qr_code, 'اشتراک‌گذاری از طریق QR', 'Share via QR'),
-      _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
-      _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
-      _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-      _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
-      _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
-      _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
-      _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
-      _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
-    ],
-    icon: const Icon(Icons.more_vert),
-  );
-
-  PopupMenuItem<int> _profileMenuItem(
-    int value, IconData icon, String fa, String en, {bool destructive = false}
-  ) => PopupMenuItem<int>(
-    value: value,
-    child: Row(children: [
-      Icon(icon, size: 20, color: destructive ? const Color(0xFFED1844) : null),
-      const SizedBox(width: 10),
-      Text(tr(en, fa), style: TextStyle(
-        color: destructive ? const Color(0xFFED1844) : null,
-        fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
-      )),
-    ]),
-  );
-
-  Future<void> importProfile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['yaml', 'yml', 'json'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    final bytes = file.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('Could not read selected file', 'خواندن فایل انتخاب‌شده ممکن نشد'));
-      return;
-    }
-
-    final extension = (file.extension ?? '').toLowerCase();
-    final format = extension == 'json' ? 'json' : 'yaml';
-    String content;
-    try {
-      content = utf8.decode(bytes);
-    } catch (_) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('The selected file is not valid UTF-8 text', 'فایل انتخاب‌شده متن UTF-8 معتبر نیست'));
-      return;
-    }
-    if (!_validateProfile(content, format)) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('Invalid YAML/JSON profile structure', 'ساختار فایل YAML/JSON معتبر نیست'));
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      selectedProfile = file.name;
-      hasProfile = true;
-      _profileContent = content;
-      _profileFormat = format;
-    });
-    showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
-  }
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
-      Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() => persian = !persian), child: Text(persian ? 'English' : 'فارسی'))),
-      panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
-        Positioned(top: 18, left: 12, right: 12, child: Row(children: [
-          const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-          pill(tr('Home','خانه')), const SizedBox(width: 8), pill(tr(connected ? 'Connected' : 'Good', connected ? 'متصل' : 'خوب'), color: const Color(0xFF16A765)),
-        ])),
-        Positioned(left: 105, top: 105, child: Opacity(opacity: .43, child: const CanadaFlag())),
-        Positioned(left: 30, top: 112, child: IgnorePointer(child: AnimatedOpacity(
-          opacity: connected ? 1 : 0,
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOut,
-          child: const PlusVpnMark(size: 70),
-        ))),
-        Positioned(left: 30, top: 195, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Run time','زمان اجرا')), const Text('—', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
-        ])),
-        Positioned(right: 20, top: 64, child: Column(children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,
-            width: 140, height: 140,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF1677F2),
-              boxShadow: [BoxShadow(
-                color: (connected ? const Color(0xFF16A765) : const Color(0xFF526DDB)).withOpacity(connected ? .34 : .18),
-                blurRadius: connected ? 28 : 12,
-                spreadRadius: connected ? 12 : 7,
-              )],
-            ),
-            child: Material(color: Colors.transparent, child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _tunnelRequestInProgress ? null : _toggleTunnel,
-              child: Icon(_tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new, color: Colors.white, size: 48),
-            )),
-          ),
-          const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
-        ])),
-      ]))),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 14),
-        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'))), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true))]),
-      ])),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 14),
-        Row(children: [mode(tr('Rule','قوانین'), Icons.list_alt, true), mode(tr('Global','جهانی'), Icons.language, false), mode(tr('Direct','مستقیم'), Icons.adjust, false)]),
-      ])),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
-          profileMenu(),
-        ]),
-        Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
-        TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
-        const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count('1', tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
-      ])),
-      const SizedBox(height: 14),
-      panel(Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [nav(Icons.dashboard, tr('Dashboard','داشبورد'), true), nav(Icons.language, tr('Proxies','پروکسی‌ها'), false), nav(Icons.description, tr('Profiles','پروفایل‌ها'), false), nav(Icons.work, tr('Tools','ابزارها'), false)])),
-    ]))),
-  );
-
-  Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
-  Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
-  Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
-  Widget speedCard(IconData icon, String text, {bool red = false}) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: red ? Colors.redAccent : Colors.indigo), Text(text), const Text('0 B/s', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)), const Text('Total 0 B')]));
-  Widget mode(String text, IconData icon, bool active) => Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(children: [Icon(icon, color: active ? Colors.white : Colors.indigo), Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600))])));
-  Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
-  Widget nav(IconData icon, String label, bool active) => Column(children: [Icon(icon, color: active ? const Color(0xFF526DDB) : Colors.blueGrey), Text(label, style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey, fontSize: 12))]);
-}
-
-class PlusVpnMark extends StatelessWidget {
-  const PlusVpnMark({super.key, this.size = 64});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: size, height: size,
-    child: CustomPaint(painter: _PlusVpnMarkPainter()),
-  );
-}
-
-class _PlusVpnMarkPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final side = size.shortestSide;
-    final bounds = Offset.zero & Size(side, side);
-    final background = Paint()..color = const Color(0xFFED1844);
-    canvas.drawRect(bounds, background);
-
-    final thickness = side * .19;
-    final arm = side * .64;
-    final left = (side - arm) / 2;
-    final top = (side - arm) / 2;
-    final shadow = Paint()
-      ..color = Colors.black.withOpacity(.22)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
-    final white = Paint()..color = Colors.white;
-    final cross = Path()
-      ..addRect(Rect.fromLTWH(left, top + (arm - thickness) / 2, arm, thickness))
-      ..addRect(Rect.fromLTWH(left + (arm - thickness) / 2, top, thickness, arm));
-    canvas.save();
-    canvas.translate(side * .025, side * .035);
-    canvas.drawPath(cross, shadow);
-    canvas.restore();
-    canvas.drawPath(cross, white);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class CanadaFlag extends StatelessWidget {
-  const CanadaFlag({super.key});
-  @override
-  Widget build(BuildContext context) => SizedBox(width: 190, height: 72, child: Row(children: [
-    Container(width: 38, color: const Color(0xFFEF5350)), Expanded(child: Container(color: const Color(0xFFFFF8FA), child: const Center(child: Icon(Icons.local_florist, color: Color(0xFFEF5350), size: 43)))), Container(width: 38, color: const Color(0xFFEF5350)),
-  ]));
 }
