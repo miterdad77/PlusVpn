@@ -1,9 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:yaml/yaml.dart';
 
 void main() => runApp(const PlusVpnApp());
 
@@ -89,6 +90,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
   String selectedProfile = 'Clifton-Germany.yaml';
+  String? _profileContent;
+  String _profileFormat = 'yaml';
   String tr(String en, String fa) => persian ? fa : en;
 
   void showPlusVpnMessage(String message) {
@@ -131,6 +134,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
     controller.dispose();
   }
 
+  bool _validateProfile(String content, String format) {
+    try {
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      return decoded is Map || decoded is List;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _editProfile() async {
+    if (!hasProfile || _profileContent == null) {
+      showPlusVpnMessage(tr('Import a YAML or JSON profile to edit it', 'برای ویرایش، ابتدا پروفایل YAML یا JSON وارد کنید'));
+      return;
+    }
+    final controller = TextEditingController(text: _profileContent);
+    final edited = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Edit profile', 'ویرایش پروفایل')),
+        content: SizedBox(
+          width: 560,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 10,
+            maxLines: 18,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: tr('Paste profile content', 'محتوای پروفایل را وارد کنید'),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'انصراف'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: Text(tr('Save', 'ذخیره'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (edited == null || !mounted) return;
+    if (!_validateProfile(edited, _profileFormat)) {
+      showPlusVpnMessage(tr('Invalid profile syntax; changes were not saved', 'ساختار پروفایل معتبر نیست؛ تغییرات ذخیره نشد'));
+      return;
+    }
+    setState(() => _profileContent = edited);
+    showPlusVpnMessage(tr('Profile content updated', 'محتوای پروفایل به‌روزرسانی شد'));
+  }
+
   Future<void> _deleteProfile() async {
     if (!hasProfile) return;
     if (connected) {
@@ -162,6 +214,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _handleProfileAction(int action) {
     switch (action) {
+      case 3:
+        _editProfile();
+        return;
       case 4:
         _renameProfile();
         return;
@@ -220,7 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['yaml', 'yml', 'conf', 'json', 'txt'],
+      allowedExtensions: ['yaml', 'yml', 'json'],
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
@@ -228,14 +283,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
       if (!mounted) return;
-      showPlusVpnMessage(tr('Could not read selected file','خواندن فایل انتخاب‌شده ممکن نشد'));
+      showPlusVpnMessage(tr('Could not read selected file', 'خواندن فایل انتخاب‌شده ممکن نشد'));
       return;
     }
-    // Import UI currently stores the selected filename; protocol parsing and tunnel
-    // activation are intentionally deferred until supported parsers are integrated.
-    setState(() { selectedProfile = file.name; hasProfile = true; });
+
+    final extension = (file.extension ?? '').toLowerCase();
+    final format = extension == 'json' ? 'json' : 'yaml';
+    String content;
+    try {
+      content = utf8.decode(bytes);
+    } catch (_) {
+      if (!mounted) return;
+      showPlusVpnMessage(tr('The selected file is not valid UTF-8 text', 'فایل انتخاب‌شده متن UTF-8 معتبر نیست'));
+      return;
+    }
+    if (!_validateProfile(content, format)) {
+      if (!mounted) return;
+      showPlusVpnMessage(tr('Invalid YAML/JSON profile structure', 'ساختار فایل YAML/JSON معتبر نیست'));
+      return;
+    }
     if (!mounted) return;
-    showPlusVpnMessage(tr('Profile file selected','فایل پروفایل انتخاب شد'));
+    setState(() {
+      selectedProfile = file.name;
+      hasProfile = true;
+      _profileContent = content;
+      _profileFormat = format;
+    });
+    showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
   }
 
   @override
