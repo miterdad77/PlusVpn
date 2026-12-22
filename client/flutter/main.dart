@@ -28,6 +28,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String selectedProfile = 'Clifton-Germany.yaml';
   String tr(String en, String fa) => persian ? fa : en;
 
+  void showPlusVpnMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      backgroundColor: const Color(0xFFED1844),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      duration: const Duration(seconds: 3),
+    ));
+  }
+
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -39,14 +52,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not read selected file','خواندن فایل انتخاب‌شده ممکن نشد'))));
+      showPlusVpnMessage(tr('Could not read selected file','خواندن فایل انتخاب‌شده ممکن نشد'));
       return;
     }
     // Import UI currently stores the selected filename; protocol parsing and tunnel
     // activation are intentionally deferred until supported parsers are integrated.
     setState(() => selectedProfile = file.name);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Profile file selected','فایل پروفایل انتخاب شد'))));
+    showPlusVpnMessage(tr('Profile file selected','فایل پروفایل انتخاب شد'));
   }
 
   @override
