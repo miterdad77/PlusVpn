@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:file_picker/file_picker.dart';
 
 void main() => runApp(const PlusVpnApp());
 
@@ -23,11 +25,32 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   bool connected = false, persian = false;
+  String selectedProfile = 'Clifton-Germany.yaml';
   String tr(String en, String fa) => persian ? fa : en;
+
+  Future<void> importProfile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['yaml', 'yml', 'conf', 'json', 'txt'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.single;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not read selected file','خواندن فایل انتخاب‌شده ممکن نشد'))));
+      return;
+    }
+    // Import UI currently stores the selected filename; protocol parsing and tunnel
+    // activation are intentionally deferred until supported parsers are integrated.
+    setState(() => selectedProfile = file.name);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Profile file selected','فایل پروفایل انتخاب شد'))));
+  }
 
   @override
   Widget build(BuildContext context) => Directionality(
-    // Keep component positions fixed across languages; only labels are translated.
     textDirection: TextDirection.ltr,
     child: Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() => persian = !persian), child: Text(persian ? 'English' : 'فارسی'))),
@@ -36,7 +59,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
           pill(tr('Home','خانه')), const SizedBox(width: 8), pill(tr(connected ? 'Connected' : 'Good', connected ? 'متصل' : 'خوب'), color: const Color(0xFF16A765)),
         ])),
-        // Rectangular, translucent flag. Its horizontal center aligns with the power button.
         Positioned(left: 30, top: 100, child: Opacity(opacity: .43, child: const CanadaFlag())),
         Positioned(left: 30, top: 195, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Run time','زمان اجرا')), const Text('—', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
@@ -57,7 +79,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
-        const Text('Clifton-Germany.yaml', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), Text(tr('Updated 12 hours ago','بروزرسانی شده ۱۲ ساعت قبل')), const SizedBox(height: 20),
+        Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
+        TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
+        const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count('1', tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
       ])),
       const SizedBox(height: 14),
