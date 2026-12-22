@@ -1,6 +1,10 @@
+import base64
+import binascii
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+
 from app.db import get_db
 from app.models import Device, User
 from app.routes.auth import get_current_user
@@ -8,9 +12,26 @@ from app.gateway import GatewayNotConfigured, GatewayOperationError, provision_p
 
 router = APIRouter()
 
+
 class DeviceEnrollment(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    public_key: str = Field(min_length=40, max_length=64)
+    public_key: str = Field(min_length=1, max_length=64)
+
+
+def validate_wireguard_public_key(value: str) -> str:
+    key = value.strip()
+    try:
+        decoded = base64.b64decode(key, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="Public key must be valid Base64")
+
+    if len(decoded) != 32 or base64.b64encode(decoded).decode("ascii") != key:
+        raise HTTPException(
+            status_code=422,
+            detail="WireGuard public key must be canonical Base64 encoding of 32 bytes",
+        )
+    return key
+
 
 @router.get("")
 def list_devices(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -18,15 +39,17 @@ def list_devices(db: Session = Depends(get_db), user: User = Depends(get_current
     return {"items": [{"id": row.id, "name": row.name, "public_key": row.public_key,
                        "status": row.status, "created_at": row.created_at.isoformat()} for row in rows]}
 
+
 @router.post("", status_code=201)
 def enroll_device(payload: DeviceEnrollment, db: Session = Depends(get_db),
                   user: User = Depends(get_current_user)):
-    key = payload.public_key.strip()
-    if not key:
-        raise HTTPException(status_code=422, detail="A WireGuard public key is required")
+    key = validate_wireguard_public_key(payload.public_key)
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="A device name is required")
     if db.query(Device).filter(Device.public_key == key).first():
         raise HTTPException(status_code=409, detail="Public key is already enrolled")
-    device = Device(owner_id=user.id, name=payload.name.strip(), public_key=key, status="pending")
+    device = Device(owner_id=user.id, name=name, public_key=key, status="pending")
     db.add(device)
     db.commit()
     db.refresh(device)
@@ -44,6 +67,7 @@ def enroll_device(payload: DeviceEnrollment, db: Session = Depends(get_db),
     db.commit()
     return {"id": device.id, "name": device.name, "public_key": device.public_key,
             "status": "active", "note": "Peer provisioned on the configured WireGuard gateway."}
+
 
 @router.delete("/{device_id}")
 def revoke_device(device_id: int, db: Session = Depends(get_db),

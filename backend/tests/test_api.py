@@ -1,4 +1,5 @@
 """API integration tests for PlusVpn authentication and device ownership."""
+import base64
 import os
 import tempfile
 
@@ -25,6 +26,7 @@ def override_db():
 
 app.dependency_overrides[get_db] = override_db
 client = TestClient(app)
+VALID_KEY = base64.b64encode(bytes(range(32))).decode("ascii")
 
 
 def setup_function():
@@ -66,12 +68,10 @@ def test_register_login_and_duplicate_email():
 
 def test_login_rejects_wrong_password():
     client.post(
-        "/v1/auth/register",
-        json={"email": "bob@example.com", "password": "secure-test-password-123"},
+        "/v1/auth/register", json={"email": "bob@example.com", "password": "secure-test-password-123"}
     )
     response = client.post(
-        "/v1/auth/login",
-        json={"email": "bob@example.com", "password": "wrong-password-123"},
+        "/v1/auth/login", json={"email": "bob@example.com", "password": "wrong-password-123"}
     )
     assert response.status_code == 401
 
@@ -80,9 +80,8 @@ def test_device_access_is_scoped_to_owner():
     owner_token = register_and_login("owner@example.com")
     other_token = register_and_login("other@example.com")
     response = client.post(
-        "/v1/devices",
-        headers=auth_headers(owner_token),
-        json={"name": "Test phone", "public_key": "A" * 43 + "="},
+        "/v1/devices", headers=auth_headers(owner_token),
+        json={"name": "Test phone", "public_key": VALID_KEY},
     )
     assert response.status_code == 201
     device_id = response.json()["id"]
@@ -91,14 +90,31 @@ def test_device_access_is_scoped_to_owner():
     other_items = client.get("/v1/devices", headers=auth_headers(other_token)).json()["items"]
     assert len(owner_items) == 1
     assert other_items == []
-    assert client.delete(
-        f"/v1/devices/{device_id}", headers=auth_headers(other_token)
-    ).status_code == 404
+    assert client.delete(f"/v1/devices/{device_id}", headers=auth_headers(other_token)).status_code == 404
+
+
+def test_device_enrollment_rejects_malformed_wireguard_key():
+    token = register_and_login("badkey@example.com")
+    response = client.post(
+        "/v1/devices", headers=auth_headers(token),
+        json={"name": "Bad key device", "public_key": "A" * 43 + "="},
+    )
+    assert response.status_code == 422
+
+
+def test_device_enrollment_rejects_duplicate_public_key():
+    token = register_and_login("duplicatekey@example.com")
+    headers = auth_headers(token)
+    payload = {"name": "First device", "public_key": VALID_KEY}
+    assert client.post("/v1/devices", headers=headers, json=payload).status_code == 201
+    duplicate = client.post(
+        "/v1/devices", headers=headers,
+        json={"name": "Second device", "public_key": VALID_KEY},
+    )
+    assert duplicate.status_code == 409
 
 
 def test_device_routes_require_authentication():
     assert client.get("/v1/devices").status_code == 401
-    response = client.post(
-        "/v1/devices", json={"name": "Phone", "public_key": "A" * 43 + "="}
-    )
+    response = client.post("/v1/devices", json={"name": "Phone", "public_key": VALID_KEY})
     assert response.status_code == 401
