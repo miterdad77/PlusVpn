@@ -29,7 +29,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const MethodChannel _tunnel = MethodChannel('plusvpn/tunnel');
   static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
   StreamSubscription<dynamic>? _tunnelSubscription;
-  bool connected = false, persian = false, _tunnelRequestInProgress = false;
+  bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = true;
 
   @override
   void initState() {
@@ -64,6 +64,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _toggleTunnel() async {
+    if (!connected && !hasProfile) {
+      showPlusVpnMessage(tr('Import a profile before connecting', 'برای اتصال ابتدا یک پروفایل وارد کنید'));
+      return;
+    }
     if (_tunnelRequestInProgress) return;
     setState(() => _tunnelRequestInProgress = true);
     try {
@@ -100,26 +104,85 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ));
   }
 
-  void _handleProfileAction(int action) {
-    final labelsFa = [
-      'اشتراک‌گذاری', 'اشتراک‌گذاری از طریق QR', 'کپی لینک اشتراک',
-      'ویرایش', 'تغییر نام', 'انتقال به گروه', 'خروجی به عنوان فایل',
-      'پینگ TCP', 'تأخیر واقعی', 'حذف',
-    ];
-    final labelsEn = [
-      'Share', 'Share via QR', 'Copy subscription link', 'Edit',
-      'Rename', 'Move to group', 'Export as file', 'TCP ping',
-      'Real delay', 'Delete',
-    ];
-    if (action == 9) {
-      setState(() => selectedProfile = 'Clifton-Germany.yaml');
-      showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
+  Future<void> _renameProfile() async {
+    if (!hasProfile) return;
+    final controller = TextEditingController(text: selectedProfile);
+    final renamed = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Rename profile', 'تغییر نام پروفایل')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(labelText: tr('Profile name', 'نام پروفایل')),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'انصراف'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: Text(tr('Save', 'ذخیره'))),
+        ],
+      ),
+    );
+    final value = renamed?.trim();
+    if (value != null && value.isNotEmpty && mounted) {
+      setState(() => selectedProfile = value);
+      showPlusVpnMessage(tr('Profile name updated', 'نام پروفایل تغییر کرد'));
+    }
+    controller.dispose();
+  }
+
+  Future<void> _deleteProfile() async {
+    if (!hasProfile) return;
+    if (connected) {
+      showPlusVpnMessage(tr('Disconnect before removing the active profile', 'برای حذف پروفایل فعال ابتدا اتصال را قطع کنید'));
       return;
     }
-    // These entries are presented as requested; their underlying operations
-    // require subscription URLs, parsers, sharing/export integrations or a
-    // live proxy engine and are not falsely reported as completed here.
-    showPlusVpnMessage(persian ? labelsFa[action] : labelsEn[action]);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Delete profile?', 'حذف پروفایل؟')),
+        content: Text(tr('This removes the profile from the current app view.', 'این کار پروفایل را از فهرست فعلی برنامه حذف می‌کند.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Cancel', 'انصراف'))),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('Delete', 'حذف'), style: const TextStyle(color: Color(0xFFED1844))),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      setState(() {
+        hasProfile = false;
+        selectedProfile = tr('No profile selected', 'پروفایلی انتخاب نشده');
+      });
+      showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
+    }
+  }
+
+  void _handleProfileAction(int action) {
+    switch (action) {
+      case 4:
+        _renameProfile();
+        return;
+      case 9:
+        _deleteProfile();
+        return;
+      default:
+        final labelsFa = [
+          'اشتراک‌گذاری', 'اشتراک‌گذاری از طریق QR', 'کپی لینک اشتراک',
+          'ویرایش', 'تغییر نام', 'انتقال به گروه', 'خروجی به عنوان فایل',
+          'پینگ TCP', 'تأخیر واقعی', 'حذف',
+        ];
+        final labelsEn = [
+          'Share', 'Share via QR', 'Copy subscription link', 'Edit',
+          'Rename', 'Move to group', 'Export as file', 'TCP ping',
+          'Real delay', 'Delete',
+        ];
+        // Remaining actions need subscription metadata, a profile parser,
+        // export/share support or a running proxy engine.
+        showPlusVpnMessage(persian ? labelsFa[action] : labelsEn[action]);
+    }
   }
 
   Widget profileMenu() => PopupMenuButton<int>(
@@ -170,7 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     // Import UI currently stores the selected filename; protocol parsing and tunnel
     // activation are intentionally deferred until supported parsers are integrated.
-    setState(() => selectedProfile = file.name);
+    setState(() { selectedProfile = file.name; hasProfile = true; });
     if (!mounted) return;
     showPlusVpnMessage(tr('Profile file selected','فایل پروفایل انتخاب شد'));
   }
