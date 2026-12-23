@@ -497,9 +497,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         selectedProfile = next?['name'] ?? tr('No profile selected', 'پروفایلی انتخاب نشده');
         _profileFormat = next?['format'] ?? 'yaml';
         _profileContent = next?['content'];
-        _profileContent = null;
         _configurations = [];
         _selectedConfigurationIndex = 0;
+        if (next != null && _profileContent != null) {
+          hasProfile = _validateProfile(_profileContent!, _profileFormat);
+          if (hasProfile) _refreshConfigurations(_profileContent!, _profileFormat);
+        }
       });
       await _persistProfile();
       showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
