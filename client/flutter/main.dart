@@ -1883,6 +1883,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _handleSavedProfileAction(Map<String, String> profile, int action) async {
+    final active = profile['content'] == _profileContent;
+    if (action == 9) {
+      if (active) {
+        await _handleProfileAction(9);
+      } else {
+        await _deleteSavedProfile(profile);
+      }
+      return;
+    }
+    if (!active) {
+      if (connected) {
+        showPlusVpnMessage(tr('Disconnect before using actions on another profile', 'برای اجرای عملیات روی پروفایل دیگر ابتدا اتصال را قطع کنید'));
+        return;
+      }
+      await _switchSavedProfile(profile);
+    }
+    if (mounted) await _handleProfileAction(action);
+  }
   Widget _savedProfilesPanel() => panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
       Expanded(child: heading(Icons.folder_copy_outlined, tr('All saved profiles', 'همه پروفایل‌های ذخیره‌شده'))),
@@ -1925,13 +1944,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             PopupMenuButton<int>(
               tooltip: tr('Profile actions', 'عملیات پروفایل'),
-              onSelected: (action) {
-                if (action == 0 && !active) _switchSavedProfile(profile);
-                if (action == 1) _deleteSavedProfile(profile);
-              },
+              constraints: const BoxConstraints(minWidth: 0, maxWidth: 230),
+              onSelected: (action) => _handleSavedProfileAction(profile, action),
               itemBuilder: (_) => [
-                PopupMenuItem<int>(value: 0, enabled: !active && !connected, child: Text(tr('Select profile', 'انتخاب پروفایل'))),
-                PopupMenuItem<int>(value: 1, enabled: !active, child: Text(tr('Delete profile', 'حذف پروفایل'), style: const TextStyle(color: Color(0xFFED1844)))),
+                _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
+                _profileMenuItem(1, Icons.qr_code, 'اشتراک‌گذاری از طریق QR', 'Share via QR'),
+                _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
+                _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
+                _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
+                _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+                _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
+                _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
+                const PopupMenuItem<int>(enabled: false, height: 1, padding: EdgeInsets.zero, child: Divider(height: 1, thickness: 1, color: Color(0xFFED1844))),
+                _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
               ],
               icon: const Icon(Icons.more_vert, size: 21),
             ),
