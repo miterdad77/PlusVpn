@@ -2554,7 +2554,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     try {
-      final installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps') ?? [];
+      var showSystemApps = false;
+      List<Map> installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps', {'includeSystem': showSystemApps}) ?? [];
       final preferences = await SharedPreferences.getInstance();
       final saved = preferences.getStringList(_appRoutingPackagesKey) ?? [];
       var bypassMode = preferences.getBool(_appRoutingModeKey) ?? false;
@@ -2587,6 +2588,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : tr('Only checked apps use VPN. All other apps connect directly.', 'فقط برنامه‌های تیک‌خورده از VPN عبور می‌کنند؛ بقیه مستقیم وصل می‌شوند.'),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('Show system apps', 'نمایش برنامه‌های سیستمی')),
+                    subtitle: Text(tr('Include launchable Android system apps in this list', 'برنامه‌های سیستمی قابل اجرا را هم به فهرست اضافه کن')),
+                    value: showSystemApps,
+                    onChanged: (value) async {
+                      showSystemApps = value;
+                      final refreshed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps', {'includeSystem': value}) ?? [];
+                      setDialogState(() {
+                        installed = refreshed;
+                        final visiblePackages = installed.map((a) => a['packageName'] as String).toSet();
+                        selected.removeWhere((p) => !visiblePackages.contains(p));
+                      });
+                    },
+                  ),
                   Row(children: [
                     TextButton(onPressed: () => setDialogState(() => selected.addAll(installed.map((a) => a['packageName'] as String))), child: Text(tr('Select all', 'انتخاب همه'))),
                     TextButton(onPressed: () => setDialogState(selected.clear), child: Text(tr('Clear', 'پاک کردن انتخاب'))),
@@ -2599,8 +2616,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     itemBuilder: (_, i) {
                       final app = installed[i];
                       final packageName = app['packageName'] as String;
+                      final iconData = app['icon'] as String?;
                       return CheckboxListTile(
                         dense: true,
+                        secondary: iconData != null && iconData.isNotEmpty
+                            ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(base64Decode(iconData), width: 40, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.apps)))
+                            : const Icon(Icons.apps),
                         value: selected.contains(packageName),
                         title: Text(app['label'] as String? ?? packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
