@@ -2147,7 +2147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 : ListView.builder(
                     itemCount: statuses.length,
                     itemBuilder: (_, i) => ListTile(
-                      leading: const Icon(Icons.database_outlined),
+                      leading: const Icon(Icons.storage),
                       title: Text(statuses[i].toString(), style: const TextStyle(fontSize: 12)),
                     ),
                   ),
