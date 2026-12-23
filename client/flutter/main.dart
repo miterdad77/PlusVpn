@@ -10,7 +10,7 @@ import 'package:yaml/yaml.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sing_box/sing_box.dart';
-import 'vpn_engine/vpn_engine_registry.dart';
+import 'lib/vpn_engine/vpn_engine_registry.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
