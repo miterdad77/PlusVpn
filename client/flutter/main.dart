@@ -964,7 +964,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final text = _shareTextForServer(server);
       final path = await FilePicker.platform.saveFile(
         dialogTitle: tr('Export configuration', 'خروجی کانفیگ'),
-        fileName: '\${server.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')}.txt',
+        fileName: '${server.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')}.txt',
         type: FileType.custom,
         allowedExtensions: ['txt'],
         bytes: Uint8List.fromList(utf8.encode(text)),
