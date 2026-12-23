@@ -45,6 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   SingBoxConnectionStats? _liveStats;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
+  String _clashMode = 'Rule';
   int _activeTab = 0;
   final List<Map<String, String>> _runtimeLogs = [];
   static const FlutterSecureStorage _secureStore = FlutterSecureStorage();
@@ -120,6 +121,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _switchSavedProfile(Map<String, String> profile) async {
     if (connected) { showPlusVpnMessage(tr('Disconnect before switching profiles', 'برای تغییر پروفایل ابتدا اتصال را قطع کنید')); return; }
+    _runtimeServerConfigs = [];
     setState(() {
       selectedProfile = profile['name']!; _profileFormat = profile['format']!; _profileContent = profile['content']!;
       hasProfile = _validateProfile(_profileContent!, _profileFormat); _refreshConfigurations(_profileContent!, _profileFormat);
@@ -353,6 +355,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'SOUTH KOREA': 'KR', 'KOREA': 'KR', 'INDIA': 'IN', 'BRAZIL': 'BR',
     };
     return names[upper];
+  }
+
+  int _profileRuleCount() {
+    if (!hasProfile || _profileContent == null || _profileFormat == 'conf' || _profileFormat == 'links') return 0;
+    try {
+      final dynamic decoded = _profileFormat == 'json' ? jsonDecode(_profileContent!) : loadYaml(_profileContent!);
+      if (decoded is! Map) return 0;
+      for (final entry in decoded.entries) {
+        if (entry.key.toString().toLowerCase() == 'rules' && entry.value is List) {
+          return (entry.value as List).length;
+        }
+      }
+    } catch (_) {}
+    return 0;
   }
 
   List<Map<String, String>> _extractProxyGroups(String content, String format) {
@@ -998,6 +1014,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     if (!mounted) return;
+    _runtimeServerConfigs = [];
     setState(() {
       selectedProfile = name;
       hasProfile = true;
@@ -1196,7 +1213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: const PlusVpnMark(size: 70),
         ))),
         Positioned(left: 30, top: 195, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Run time','زمان اجرا')), const Text('—', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
+          Text(tr('Run time','زمان اجرا')), Text(_formatSessionDuration(_liveStats?.duration), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
         ])),
         Positioned(right: 20, top: 64, child: Column(children: [
           AnimatedContainer(
@@ -1232,7 +1249,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 14),
-        Row(children: [mode(tr('Rule','قوانین'), Icons.list_alt, true), mode(tr('Global','جهانی'), Icons.language, false), mode(tr('Direct','مستقیم'), Icons.adjust, false)]),
+        Row(children: [
+          mode(tr('Rule','قوانین'), Icons.list_alt, _clashMode == 'Rule', () => _setClashMode('Rule')),
+          mode(tr('Global','جهانی'), Icons.language, _clashMode == 'Global', () => _setClashMode('Global')),
+          mode(tr('Direct','مستقیم'), Icons.adjust, _clashMode == 'Direct', () => _setClashMode('Direct')),
+        ]),
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
@@ -1248,7 +1269,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
         TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
         const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count('1', tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count('8', tr('Rules','قوانین'))]),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count((hasProfile && _profileContent != null ? _extractProxyGroups(_profileContent!, _profileFormat).length : 0).toString(), tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count(_profileRuleCount().toString(), tr('Rules','قوانین'))]),
       ])),
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 16),
@@ -1276,7 +1297,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(tr('Selected proxy', 'پروکسی انتخاب‌شده'),
                   style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
               ])),
-              pill('— ms'),
+              pill(_configurations[_selectedConfigurationIndex]['ping'] ?? '— ms'),
               const SizedBox(width: 6),
               const Icon(Icons.check_circle, color: Color(0xFF526DDB), size: 20),
             ]),
@@ -1927,7 +1948,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ))),
     ]),
   );
-  Widget mode(String text, IconData icon, bool active) => Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(children: [Icon(icon, color: active ? Colors.white : Colors.indigo), Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600))])));
+  Future<void> _setClashMode(String mode) async {
+    if (!connected) {
+      showPlusVpnMessage(tr('Connect the VPN before changing routing mode', 'برای تغییر حالت مسیریابی ابتدا VPN را وصل کنید'));
+      return;
+    }
+    try {
+      await SingBox.instance.setClashMode(mode);
+      if (mounted) setState(() => _clashMode = mode);
+      _recordLog('INFO', 'Routing mode changed to $mode');
+    } catch (error) {
+      _recordLog('ERROR', 'Could not change routing mode: $error');
+      if (mounted) showPlusVpnMessage(tr('Could not change routing mode: $error', 'تغییر حالت مسیریابی ممکن نشد: $error'));
+    }
+  }
+
+  Widget mode(String text, IconData icon, bool active, VoidCallback onTap) =>
+    Expanded(child: InkWell(
+      borderRadius: BorderRadius.circular(24),
+      onTap: connected ? onTap : null,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(children: [
+          Icon(icon, color: active ? Colors.white : Colors.indigo),
+          Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    ));
+
+  String _formatSessionDuration(Duration? duration) {
+    if (duration == null) return '—';
+    final hours = duration.inHours.toString().padLeft(2, '0');
+    final minutes = (duration.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$seconds';
+  }
   Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
   Widget nav(IconData icon, String label, int index) {
     final active = _activeTab == index;
