@@ -1012,17 +1012,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _showLogsDialog() {
     var filter = 0;
-    showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
-      final entries = _runtimeLogs.where((e) => filter == 0 || (filter == 1 && e['level'] == 'ERROR') || (filter == 2 && e['level'] == 'WARNING')).toList();
-      return AlertDialog(title: Text(tr('Application logs', 'گزارش‌های برنامه')),
-        content: SizedBox(width: 440, height: 390, child: Column(children: [
-          SegmentedButton<int>(segments: [ButtonSegment(value: 0, label: Text(tr('All', 'همه')), icon: const Icon(Icons.list_alt)), ButtonSegment(value: 1, label: Text(tr('Error', 'خطا')), icon: const Icon(Icons.error_outline)), ButtonSegment(value: 2, label: Text(tr('Warning', 'هشدار')), icon: const Icon(Icons.warning_amber_outlined))], selected: {filter}, onSelectionChanged: (v) => setDialogState(() => filter = v.first)),
-          const SizedBox(height: 10), Expanded(child: entries.isEmpty ? Center(child: Text(tr('No matching logs yet', 'هنوز گزارشی مطابق فیلتر نیست'))) : ListView.separated(itemCount: entries.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
-            final e = entries[i]; final level = e['level'] ?? 'INFO'; final color = level == 'ERROR' ? const Color(0xFFED1844) : level == 'WARNING' ? const Color(0xFFE59A26) : const Color(0xFF526DDB);
-            return ListTile(dense: true, leading: Icon(level == 'ERROR' ? Icons.error_outline : level == 'WARNING' ? Icons.warning_amber_outlined : Icons.info_outline, color: color), title: Text(e['message'] ?? '', style: const TextStyle(fontSize: 12)), subtitle: Text(e['time'] ?? '', style: const TextStyle(fontSize: 10)));
-          })),
-        ])), actions: [TextButton(onPressed: _exportLogs, child: Text(tr('Export TXT', 'خروجی TXT'))), TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))]));
-    }));
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final entries = _runtimeLogs.where((e) =>
+            filter == 0 ||
+            (filter == 1 && e['level'] == 'ERROR') ||
+            (filter == 2 && e['level'] == 'WARNING')).toList();
+          return AlertDialog(
+            title: Text(tr('Application logs', 'گزارش‌های برنامه')),
+            content: SizedBox(
+              width: 440,
+              height: 390,
+              child: Column(children: [
+                SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(tr('All', 'همه')), icon: const Icon(Icons.list_alt)),
+                    ButtonSegment(value: 1, label: Text(tr('Error', 'خطا')), icon: const Icon(Icons.error_outline)),
+                    ButtonSegment(value: 2, label: Text(tr('Warning', 'هشدار')), icon: const Icon(Icons.warning_amber_outlined)),
+                  ],
+                  selected: {filter},
+                  onSelectionChanged: (v) => setDialogState(() => filter = v.first),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: entries.isEmpty
+                    ? Center(child: Text(tr('No matching logs yet', 'هنوز گزارشی مطابق فیلتر نیست')))
+                    : ListView.separated(
+                        itemCount: entries.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, i) {
+                          final e = entries[i];
+                          final level = e['level'] ?? 'INFO';
+                          final color = level == 'ERROR'
+                            ? const Color(0xFFED1844)
+                            : level == 'WARNING' ? const Color(0xFFE59A26) : const Color(0xFF526DDB);
+                          return ListTile(
+                            dense: true,
+                            leading: Icon(
+                              level == 'ERROR' ? Icons.error_outline
+                                : level == 'WARNING' ? Icons.warning_amber_outlined : Icons.info_outline,
+                              color: color,
+                            ),
+                            title: Text(e['message'] ?? '', style: const TextStyle(fontSize: 12)),
+                            subtitle: Text(e['time'] ?? '', style: const TextStyle(fontSize: 10)),
+                          );
+                        },
+                      ),
+                ),
+              ]),
+            ),
+            actions: [
+              TextButton(onPressed: _exportLogs, child: Text(tr('Export TXT', 'خروجی TXT'))),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   void _showToolDetails(String titleEn, String titleFa, String bodyEn, String bodyFa) {
