@@ -1494,7 +1494,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         ),
                         child: Icon(
                           _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
-                          color: scheme.onPrimary,
+                          color: connected ? scheme.onTertiary : scheme.onPrimary,
                           size: 34,
                         ),
                       ),
