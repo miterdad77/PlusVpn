@@ -712,6 +712,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 10),
     ])));
 
+  void _showMozillaTestInfo() {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr('Mozilla VPN location test', 'تست مکان موزیلا VPN')),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Text(_flagEmoji(_mozillaCountry), style: const TextStyle(fontSize: 28)), const SizedBox(width: 10), Expanded(child: Text(_mozillaCountry, style: const TextStyle(fontWeight: FontWeight.w800)))]),
+        const SizedBox(height: 12),
+        Text(tr('Bridge’s reference workflow measures location latency from an active Firefox VPN tunnel. Mozilla sign-in, server discovery and native core are not yet integrated in PlusVPN, so no fabricated ping is displayed.', 'در روند Bridge، تأخیر مکان از داخل تونل فعال Firefox VPN سنجیده می‌شود. ورود موزیلا، دریافت سرورها و هسته بومی هنوز در PlusVPN متصل نیست؛ بنابراین عدد پینگ ساختگی نمایش داده نمی‌شود.')),
+        const SizedBox(height: 12),
+        Text(tr('Current state: preview only', 'وضعیت فعلی: پیش‌نمایش رابط'), style: const TextStyle(color: Color(0xFFED1844), fontWeight: FontWeight.w700)),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+    ));
+  }
+
   Future<void> _showMozillaLocations() async {
     const locations = <Map<String, String>>[
       {'code':'DE','name':'Germany','fa':'آلمان','city':'Frankfurt'},
@@ -767,7 +781,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Row(children: [
         Expanded(child: OutlinedButton.icon(onPressed: _showMozillaLocations, icon: const Icon(Icons.flag_outlined), label: Text(tr('Locations & details', 'کشورها و جزئیات')))),
         const SizedBox(width: 8),
-        Expanded(child: FilledButton.icon(onPressed: () => showPlusVpnMessage(tr('Mozilla account login and native Firefox VPN integration are not connected yet.', 'ورود حساب موزیلا و اتصال موتور Firefox VPN هنوز پیاده‌سازی نشده است.')), icon: const Icon(Icons.network_ping), label: Text(tr('Test locations', 'تست مکان‌ها')))),
+        Expanded(child: FilledButton.icon(onPressed: () => _showMozillaTestInfo(), icon: const Icon(Icons.network_ping), label: Text(tr('Test locations', 'تست مکان‌ها')))),
       ]),
       const SizedBox(height: 8),
       Text(tr('Inspired by Bridge: account, location, quota and ping testing. Real availability requires Mozilla authentication and native integration.', 'با الهام از Bridge: حساب، مکان، سهمیه و تست پینگ. دسترسی واقعی به احراز هویت موزیلا و یکپارچه‌سازی Native نیاز دارد.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
