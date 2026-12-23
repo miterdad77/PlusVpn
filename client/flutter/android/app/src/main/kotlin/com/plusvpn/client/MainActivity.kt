@@ -11,11 +11,13 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import java.io.ByteArrayInputStream
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val tunnelChannel = "plusvpn/tunnel"
     private val eventChannel = "plusvpn/tunnel_events"
     private lateinit var backend: GoBackend
+    private val tunnelExecutor = Executors.newSingleThreadExecutor()
     private var eventSink: EventChannel.EventSink? = null
     private var pendingConfig: Config? = null
     private var pendingResult: MethodChannel.Result? = null
@@ -65,12 +67,18 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "disconnect" -> {
-                        try {
-                            backend.setState(tunnel, Tunnel.State.DOWN, null)
-                            eventSink?.success(mapOf("connected" to false, "state" to "DOWN"))
-                            result.success(null)
-                        } catch (e: Exception) {
-                            result.error("WIREGUARD_DISCONNECT_FAILED", e.message, null)
+                        tunnelExecutor.execute {
+                            try {
+                                backend.setState(tunnel, Tunnel.State.DOWN, null)
+                                runOnUiThread {
+                                    eventSink?.success(mapOf("connected" to false, "state" to "DOWN"))
+                                    result.success(null)
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("WIREGUARD_DISCONNECT_FAILED", e.message, null)
+                                }
+                            }
                         }
                     }
                     else -> result.notImplemented()
@@ -84,13 +92,19 @@ class MainActivity : FlutterActivity() {
         pendingConfig = null
         pendingResult = null
         if (config == null || result == null) return
-        try {
-            backend.setState(tunnel, Tunnel.State.UP, config)
-            eventSink?.success(mapOf("connected" to (backend.getState(tunnel) == Tunnel.State.UP), "state" to backend.getState(tunnel).toString()))
-            result.success(null)
-        } catch (e: Exception) {
-            eventSink?.success(mapOf("connected" to false, "state" to "DOWN"))
-            result.error("WIREGUARD_CONNECT_FAILED", e.message ?: "Could not start WireGuard tunnel.", null)
+        tunnelExecutor.execute {
+            try {
+                val state = backend.setState(tunnel, Tunnel.State.UP, config)
+                runOnUiThread {
+                    eventSink?.success(mapOf("connected" to (state == Tunnel.State.UP), "state" to state.toString()))
+                    result.success(null)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    eventSink?.success(mapOf("connected" to false, "state" to "DOWN"))
+                    result.error("WIREGUARD_CONNECT_FAILED", e.message ?: "Could not start WireGuard tunnel.", null)
+                }
+            }
         }
     }
 
