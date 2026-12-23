@@ -33,6 +33,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
   StreamSubscription<dynamic>? _tunnelSubscription;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
+  bool _tunnelStateKnown = false;
   int _activeTab = 0;
   final List<Map<String, String>> _runtimeLogs = [];
   void _recordLog(String level, String message) {
@@ -54,8 +55,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _tunnelSubscription = _tunnelEvents.receiveBroadcastStream().listen(
       _handleTunnelEvent,
       onError: (Object error) {
-        _recordLog('ERROR', 'Tunnel event stream failed: $error');
-        if (mounted) setState(() => connected = false);
+        _recordLog('ERROR', 'Tunnel event stream failed; tunnel state is now unknown: $error');
+        if (mounted) setState(() => _tunnelStateKnown = false);
       },
     );
   }
@@ -79,12 +80,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     if (next != null && mounted) {
       final changed = connected != next;
-      setState(() => connected = next!);
+      setState(() {
+        connected = next!;
+        _tunnelStateKnown = true;
+      });
       if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'VPN tunnel connected' : 'VPN tunnel disconnected');
     }
   }
 
   Future<void> _toggleTunnel() async {
+    if (!_tunnelStateKnown) {
+      showPlusVpnMessage(tr(
+        'Tunnel status is unknown. Waiting for the native VPN service.',
+        'وضعیت تونل مشخص نیست؛ منتظر پاسخ سرویس بومی VPN بمانید.',
+      ));
+      return;
+    }
     if (!connected && !hasProfile) {
       showPlusVpnMessage(tr('Import a profile before connecting', 'برای اتصال ابتدا یک پروفایل وارد کنید'));
       return;
@@ -653,7 +664,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
           const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-          pill(tr('Home','خانه')), const SizedBox(width: 8), pill(tr(connected ? 'Connected' : 'Good', connected ? 'متصل' : 'خوب'), color: const Color(0xFF16A765)),
+          pill(tr('Home','خانه')), const SizedBox(width: 8), pill(
+            tr(
+              !_tunnelStateKnown ? 'Checking' : connected ? 'Connected' : 'Disconnected',
+              !_tunnelStateKnown ? 'در حال بررسی' : connected ? 'متصل' : 'قطع',
+            ),
+            color: !_tunnelStateKnown
+                ? const Color(0xFFE8A23A)
+                : connected ? const Color(0xFF16A765) : const Color(0xFF8A94A6),
+          ),
         ])),
         Positioned(left: 105, top: 105, child: Opacity(
           opacity: .43,
@@ -684,7 +703,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: Material(color: Colors.transparent, child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: _tunnelRequestInProgress ? null : _toggleTunnel,
+              onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : _toggleTunnel,
               child: Icon(_tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new, color: Colors.white, size: 48),
             )),
           ),
