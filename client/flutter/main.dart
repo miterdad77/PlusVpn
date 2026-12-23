@@ -769,8 +769,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           AnimatedContainer(
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
-            width: (MediaQuery.sizeOf(context).width * .32).clamp(112.0, 124.0).toDouble(),
-            height: (MediaQuery.sizeOf(context).width * .32).clamp(112.0, 124.0).toDouble(),
+            width: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
+            height: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: const Color(0xFF1677F2),
@@ -786,7 +786,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Icon(
                 _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
                 color: Colors.white,
-                size: (MediaQuery.sizeOf(context).width * .11).clamp(38.0, 42.0).toDouble(),
+                size: (MediaQuery.sizeOf(context).width * .055).clamp(19.0, 21.0).toDouble(),
               ),
             )),
           ),
