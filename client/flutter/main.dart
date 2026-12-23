@@ -1528,7 +1528,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
-                final servers = dnsController.text.split(RegExp(r'\r?\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+                final servers = dnsController.text.split(';').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
                 try {
                   await SingBox.instance.saveRoutingRules(rules.copyWith(dnsServers: servers, mode: mode, bypassLan: bypassLan, blockAds: blockAds));
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
