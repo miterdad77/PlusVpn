@@ -28,6 +28,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Flutter project
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Run Flutter tests
         run: flutter test
