@@ -2530,43 +2530,99 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  static const MethodChannel _appRoutingChannel = MethodChannel('plusvpn/app_routing');
+  static const String _appRoutingModeKey = 'plusvpn.app_routing.mode.v1';
+  static const String _appRoutingPackagesKey = 'plusvpn.app_routing.packages.v1';
+
   Future<void> _showAppAccessControlDialog() async {
     if (!Platform.isAndroid) {
       showPlusVpnMessage(tr('Per-app VPN routing is available on Android only', 'مسیریابی برنامه‌ای فقط در اندروید در دسترس است'));
       return;
     }
     try {
-      final current = await SingBox.instance.getProxyApps();
-      final controller = TextEditingController(text: current.join('\n'));
-      if (!mounted) { controller.dispose(); return; }
+      final installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps') ?? [];
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getStringList(_appRoutingPackagesKey) ?? [];
+      var bypassMode = preferences.getBool(_appRoutingModeKey) ?? false;
+      final selected = saved.toSet();
+      if (!mounted) return;
       final result = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(tr('VPN app access', 'دسترسی برنامه‌ها به VPN')),
-          content: SizedBox(
-            width: 440,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Enter Android package names, one per line. Only these apps use the VPN. Leave empty to route all apps.', 'نام بسته برنامه‌های اندروید را هرکدام در یک خط وارد کنید. فقط این برنامه‌ها از VPN عبور می‌کنند. برای عبور همه برنامه‌ها، فهرست را خالی بگذارید.')),
-              const SizedBox(height: 10),
-              TextField(controller: controller, minLines: 5, maxLines: 10,
-                decoration: const InputDecoration(hintText: 'com.example.app', border: OutlineInputBorder())),
-            ]),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(tr('Split tunneling · Apps', 'اسپلیت تونل · برنامه‌ها')),
+            content: SizedBox(
+              width: 440,
+              height: MediaQuery.sizeOf(ctx).height * .62,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Choose exactly which installed apps use or bypass the VPN. This is Android per-app routing; it does not change domain or IP routing rules.', 'دقیقاً تعیین کنید کدام برنامه‌های نصب‌شده از VPN عبور کنند یا آن را دور بزنند. این تنظیم مسیریابی برنامه‌ای اندروید است و قوانین دامنه/IP را تغییر نمی‌دهد.')),
+                  const SizedBox(height: 12),
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(value: false, label: Text(tr('Selected apps use VPN', 'فقط انتخاب‌شده‌ها از VPN'))),
+                      ButtonSegment(value: true, label: Text(tr('Selected apps bypass VPN', 'انتخاب‌شده‌ها خارج از VPN'))),
+                    ],
+                    selected: {bypassMode},
+                    onSelectionChanged: (value) => setDialogState(() => bypassMode = value.first),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(bypassMode
+                    ? tr('All other apps use VPN. Checked apps connect directly.', 'همهٔ برنامه‌های دیگر از VPN عبور می‌کنند؛ برنامه‌های تیک‌خورده مستقیم وصل می‌شوند.')
+                    : tr('Only checked apps use VPN. All other apps connect directly.', 'فقط برنامه‌های تیک‌خورده از VPN عبور می‌کنند؛ بقیه مستقیم وصل می‌شوند.'),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    TextButton(onPressed: () => setDialogState(() => selected.addAll(installed.map((a) => a['packageName'] as String))), child: Text(tr('Select all', 'انتخاب همه'))),
+                    TextButton(onPressed: () => setDialogState(selected.clear), child: Text(tr('Clear', 'پاک کردن انتخاب'))),
+                    const Spacer(),
+                    Text('${selected.length}/${installed.length}'),
+                  ]),
+                  const Divider(height: 1),
+                  Expanded(child: ListView.builder(
+                    itemCount: installed.length,
+                    itemBuilder: (_, i) {
+                      final app = installed[i];
+                      final packageName = app['packageName'] as String;
+                      return CheckboxListTile(
+                        dense: true,
+                        value: selected.contains(packageName),
+                        title: Text(app['label'] as String? ?? packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onChanged: (checked) => setDialogState(() {
+                          if (checked == true) selected.add(packageName); else selected.remove(packageName);
+                        }),
+                      );
+                    },
+                  )),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'انصراف'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Apply', 'اعمال'))),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'انصراف'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Apply', 'اعمال'))),
-          ],
         ),
       );
       if (result == true) {
-        final packages = controller.text.split(RegExp(r'[\r\n,;]+'))
-            .map((value) => value.trim()).where((value) => value.isNotEmpty).toSet().toList();
-        await SingBox.instance.setProxyApps(packages);
-        if (mounted) showPlusVpnMessage(tr('App routing rules saved', 'قوانین مسیریابی برنامه‌ها ذخیره شد'));
+        final installedPackages = installed.map((a) => a['packageName'] as String).toSet();
+        final selectedPackages = selected.intersection(installedPackages);
+        final vpnPackages = bypassMode
+            ? installedPackages.difference(selectedPackages).toList()
+            : selectedPackages.toList();
+        if (vpnPackages.isEmpty) {
+          showPlusVpnMessage(tr('At least one app must remain routed through VPN; the engine treats an empty allow-list as all apps.', 'حداقل یک برنامه باید از VPN عبور کند؛ موتور فهرست خالی را به معنی همهٔ برنامه‌ها می‌گیرد.'));
+          return;
+        }
+        await SingBox.instance.setProxyApps(vpnPackages);
+        await preferences.setBool(_appRoutingModeKey, bypassMode);
+        await preferences.setStringList(_appRoutingPackagesKey, selectedPackages.toList());
+        if (mounted) showPlusVpnMessage(tr('Android split-tunneling rules applied', 'قوانین اسپلیت تونل اندروید اعمال شد'));
       }
-      controller.dispose();
     } catch (error) {
-      if (mounted) showPlusVpnMessage(tr('Could not load app routing settings: $error', 'بارگذاری تنظیمات مسیریابی برنامه‌ها ناموفق بود: $error'));
+      if (mounted) showPlusVpnMessage(tr('Could not load installed apps or apply routing: $error', 'دریافت برنامه‌ها یا اعمال مسیریابی ناموفق بود: $error'));
     }
   }
 
