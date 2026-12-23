@@ -582,6 +582,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget profileMenu() => PopupMenuButton<int>(
     tooltip: tr('Profile actions', 'عملیات پروفایل'),
+    constraints: const BoxConstraints(minWidth: 0, maxWidth: 224),
     onSelected: _handleProfileAction,
     itemBuilder: (context) => [
       _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
@@ -602,14 +603,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     int value, IconData icon, String fa, String en, {bool destructive = false}
   ) => PopupMenuItem<int>(
     value: value,
-    child: Row(children: [
-      Icon(icon, size: 20, color: destructive ? const Color(0xFFED1844) : null),
-      const SizedBox(width: 10),
-      Text(tr(en, fa), style: TextStyle(
-        color: destructive ? const Color(0xFFED1844) : null,
-        fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
-      )),
-    ]),
+    height: 56,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    child: SizedBox(
+      width: 164,
+      child: Row(children: [
+        Icon(icon, size: 18, color: destructive ? const Color(0xFFED1844) : null),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          tr(en, fa),
+          maxLines: 2,
+          softWrap: true,
+          overflow: TextOverflow.visible,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.15,
+            color: destructive ? const Color(0xFFED1844) : null,
+            fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
+          ),
+        )),
+      ]),
+    ),
   );
 
   Future<void> importProfile() async {
@@ -970,7 +984,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
                       if (selected) const Icon(Icons.check_circle, color: Color(0xFFED1844), size: 20),
                       PopupMenuButton<int>(
-                        padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 48),
+                        padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 0, maxWidth: 224),
                         iconSize: 20, icon: const Icon(Icons.more_vert, color: Color(0xFF5B4147)),
                         onSelected: (action) => _handleConfigurationAction(i, action),
                         itemBuilder: (context) => [
