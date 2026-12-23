@@ -2675,7 +2675,7 @@ class _PixelWorldMapPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rows = _map.length;
     final columns = _map.first.length;
-    final cell = (size.width / columns).clamp(1.0, size.height / rows);
+    final cell = (size.width / columns).clamp(1.0, size.height / rows).toDouble();
     final pixel = cell * .78;
     final mapWidth = columns * cell;
     final mapHeight = rows * cell;
