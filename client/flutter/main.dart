@@ -96,6 +96,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _profileFormat = 'yaml';
   List<Map<String, String>> _configurations = [];
   int _selectedConfigurationIndex = 0;
+  String _proxySearch = '';
 
   String? get _selectedCountryCode {
     if (_configurations.isEmpty || _selectedConfigurationIndex < 0 ||
