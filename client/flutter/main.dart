@@ -882,36 +882,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _toolsTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.handyman_outlined, tr('Tools', 'ابزارها'),
-      tr('Network diagnostics and app utilities', 'ابزارهای کمکی و عیب‌یابی شبکه')),
-    const SizedBox(height: 18),
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      heading(Icons.network_check, tr('Network diagnostics','عیب‌یابی شبکه')),
-      const SizedBox(height: 12),
-      _toolTile(Icons.network_ping, tr('TCP ping','پینگ TCP'),
-        tr('Measure reachability of a selected endpoint','بررسی دسترسی به یک مقصد انتخاب‌شده'),
-        () => showPlusVpnMessage(tr('TCP ping requires an active proxy engine','پینگ TCP به موتور پروکسی فعال نیاز دارد'))),
-      _toolTile(Icons.timer_outlined, tr('Real delay','تأخیر واقعی'),
-        tr('Measure latency through the active tunnel','اندازه‌گیری تأخیر از مسیر تونل فعال'),
-        () => showPlusVpnMessage(tr('Real delay is unavailable until the tunnel engine is integrated','اندازه‌گیری تأخیر پس از اتصال موتور تونل فعال می‌شود'))),
-    ])),
+      tr('Settings, diagnostics and network utilities', 'تنظیمات، عیب‌یابی و ابزارهای شبکه')),
     const SizedBox(height: 16),
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      heading(Icons.settings_outlined, tr('Application','برنامه')),
-      const SizedBox(height: 12),
-      _toolTile(Icons.translate, tr('Language','زبان'),
-        tr('Switch between Persian and English','تغییر زبان فارسی و انگلیسی'),
-        () => setState(() => persian = !persian),
-        trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
-      _toolTile(Icons.info_outline, tr('About PlusVPN','درباره PlusVPN'),
-        tr('App information and connection status','اطلاعات برنامه و وضعیت اتصال'),
-        () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-          title: const Text('PlusVPN'),
-          content: Text(tr('VPN client interface. Native tunnel integration is still pending.',
-            'رابط کاربری کلاینت VPN؛ اتصال بومی تونل هنوز پیاده‌سازی نشده است.')),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close','بستن')))],
-        ))),
-    ])),
+    _toolsGroup(tr('Traffic & diagnostics', 'ترافیک و عیب‌یابی'), [
+      _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect connection requests when engine support is available', 'مشاهده درخواست‌های اتصال با پشتیبانی موتور شبکه'), () => _showToolDetails('Requests', 'درخواست‌ها', 'Connection request history and per-request details require the native proxy core.', 'تاریخچه درخواست‌ها و جزئیات هر درخواست به هسته بومی پروکسی نیاز دارد.')),
+      _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Manage routing and geo databases', 'مدیریت منابع مسیریابی و پایگاه‌های Geo'), () => _showToolDetails('Resources', 'منابع', 'GeoIP, GeoSite and rule resources are managed by the proxy engine. PlusVPN will expose update status and manual refresh after engine integration.', 'منابع GeoIP، GeoSite و قوانین توسط موتور پروکسی مدیریت می‌شوند. پس از اتصال موتور، وضعیت و به‌روزرسانی دستی اضافه می‌شود.')),
+      _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Upload, download and session totals', 'آمار ارسال، دریافت و مصرف نشست'), () => _showToolDetails('Traffic usage', 'مصرف ترافیک', 'Live counters and session history need native tunnel traffic statistics; no simulated values are shown.', 'آمار زنده و تاریخچه نشست به شمارنده‌های ترافیک تونل بومی نیاز دارد؛ مقدار شبیه‌سازی‌شده نمایش داده نمی‌شود.')),
+    ]),
+    _toolsGroup(tr('Core', 'هسته شبکه'), [
+      _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Ports, routing, TUN and network behavior', 'پورت‌ها، مسیریابی، TUN و رفتار شبکه'), () => _showToolDetails('Network', 'شبکه', 'Core network settings include mixed/http/socks ports, TUN mode, routing, IPv6 and connection behavior. Changes are UI-only until the native core is connected.', 'تنظیمات شبکه شامل پورت‌های Mixed/HTTP/SOCKS، حالت TUN، مسیریابی، IPv6 و رفتار اتصال است. تغییرات تا اتصال هسته بومی صرفاً رابط کاربری هستند.')),
+      _toolTile(Icons.dns, tr('DNS', 'DNS'), tr('DNS mode, servers, fake-IP and rules', 'حالت DNS، سرورها، Fake-IP و قوانین'), () => _showToolDetails('DNS', 'DNS', 'DNS configuration covers enablement, listen address, upstream/fallback servers, fake-IP ranges and DNS routing rules. Engine-backed application is pending.', 'تنظیمات DNS شامل فعال‌سازی، آدرس شنود، سرورهای اصلی و جایگزین، محدوده Fake-IP و قوانین مسیریابی DNS است. اعمال تنظیمات به موتور نیاز دارد.')),
+      _toolTile(Icons.admin_panel_settings, tr('Access control', 'کنترل دسترسی'), tr('Choose which apps use the VPN', 'انتخاب برنامه‌های عبوری از VPN'), () => _showToolDetails('Access control', 'کنترل دسترسی', 'Android app-level include/exclude routing requires native VPN service and package selection permissions.', 'مسیریابی انتخابی برنامه‌های اندروید به سرویس VPN بومی و مجوز انتخاب بسته‌ها نیاز دارد.')),
+      _toolTile(Icons.devices, tr('Tailscale', 'Tailscale'), tr('Status, devices and inbound options', 'وضعیت، دستگاه‌ها و تنظیمات ورودی'), () => _showToolDetails('Tailscale', 'Tailscale', 'Tailscale status, device list, inbound configuration and integration controls are listed for future native/core integration.', 'وضعیت Tailscale، فهرست دستگاه‌ها، تنظیمات Inbound و کنترل‌های یکپارچه‌سازی برای اتصال موتور در نظر گرفته شده‌اند.')),
+    ]),
+    _toolsGroup(tr('MITM', 'MITM'), [
+      _toolTile(Icons.lock_outline, tr('HTTPS decryption', 'رمزگشایی HTTPS'), tr('Toggle HTTPS interception (requires trusted certificate)', 'فعال‌سازی رهگیری HTTPS (نیازمند گواهی معتبر)'), () => _showToolDetails('HTTPS decryption', 'رمزگشایی HTTPS', 'HTTPS interception is security-sensitive and must remain off until a certificate is explicitly installed and the user enables it. Native MITM support is not integrated.', 'رهگیری HTTPS حساسیت امنیتی دارد و تا نصب گواهی و فعال‌سازی صریح کاربر باید خاموش بماند. پشتیبانی MITM بومی هنوز متصل نیست.')),
+      _toolTile(Icons.verified_user_outlined, tr('Certificate', 'گواهی'), tr('Install and inspect MITM certificate', 'نصب و بررسی گواهی MITM'), () => _showToolDetails('Certificate', 'گواهی', 'Certificate generation, installation and trust status require native certificate management. Android user certificates do not automatically apply to every app.', 'ساخت، نصب و وضعیت اعتماد گواهی به مدیریت بومی گواهی نیاز دارد. گواهی کاربر اندروید لزوماً برای همه برنامه‌ها معتبر نیست.')),
+      _toolTile(Icons.extension_outlined, tr('Modules', 'ماژول‌ها'), tr('Manage MITM processing modules', 'مدیریت ماژول‌های پردازش MITM'), () => _showToolDetails('Modules', 'ماژول‌ها', 'MITM modules and their detailed configuration require the proxy core module interface.', 'ماژول‌های MITM و تنظیمات جزئی آن‌ها به رابط ماژول موتور پروکسی نیاز دارند.')),
+      _toolTile(Icons.language, tr('Hostname', 'نام میزبان'), tr('Hostname matching and overrides', 'تطبیق و بازنویسی نام میزبان'), () => _showToolDetails('Hostname', 'نام میزبان', 'Hostname rules and overrides are engine-managed configuration.', 'قوانین و بازنویسی نام میزبان توسط موتور مدیریت می‌شوند.')),
+      _toolTile(Icons.tune, tr('Options', 'گزینه‌ها'), tr('Advanced MITM behavior', 'رفتار پیشرفته MITM'), () => _showToolDetails('Options', 'گزینه‌ها', 'Advanced MITM options will be exposed with validation and safe defaults after native support is added.', 'گزینه‌های پیشرفته MITM پس از افزودن پشتیبانی بومی همراه با اعتبارسنجی و مقادیر امن ارائه می‌شوند.')),
+    ]),
+    _toolsGroup(tr('Settings', 'تنظیمات'), [
+      _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () => setState(() => persian = !persian), trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
+      _toolTile(Icons.palette_outlined, tr('Theme', 'پوسته'), tr('PlusVPN color theme', 'پوسته رنگی PlusVPN'), () => _showToolDetails('Theme', 'پوسته', 'PlusVPN currently uses its approved pale rose background, cream cards and red accent palette. Theme presets and persistence can be added later.', 'فعلاً رنگ‌بندی تأییدشده PlusVPN شامل پس‌زمینه صورتی روشن، کارت کرم و رنگ تأکیدی قرمز است. پوسته‌های دیگر و ذخیره‌سازی در آینده اضافه می‌شوند.')),
+      _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore app settings and profiles', 'خروجی و بازیابی تنظیمات و پروفایل‌ها'), () => _showToolDetails('Backup and restore', 'پشتیبان‌گیری و بازیابی', 'A full backup must include profiles, app preferences and groups. Current profile export is available; complete settings backup/restore is not yet implemented.', 'نسخه پشتیبان کامل باید پروفایل‌ها، تنظیمات برنامه و گروه‌ها را شامل شود. خروجی پروفایل فعلی موجود است؛ پشتیبان‌گیری و بازیابی کامل تنظیمات هنوز پیاده‌سازی نشده.')),
+      _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Startup, notifications and app behavior', 'شروع برنامه، اعلان‌ها و رفتار عمومی'), () => _showToolDetails('General', 'عمومی', 'General preferences planned: startup behavior, notifications, language, confirmation prompts and diagnostic logging.', 'تنظیمات عمومی شامل رفتار شروع، اعلان‌ها، زبان، تأیید عملیات و گزارش خطا در نظر گرفته شده است.')),
+    ]),
+    _toolsGroup(tr('Other', 'سایر'), [
+      _toolTile(Icons.gavel, tr('Disclaimer', 'سلب مسئولیت'), tr('Privacy, security and usage notice', 'اطلاعیه حریم خصوصی، امنیت و استفاده'), () => _showToolDetails('Disclaimer', 'سلب مسئولیت', 'PlusVPN is a client interface in development. VPN protection depends on a working native tunnel; do not assume traffic is protected while the engine is unavailable.', 'PlusVPN در حال توسعه است. حفاظت VPN به تونل بومی فعال وابسته است؛ تا زمان در دسترس نبودن موتور، ترافیک را محافظت‌شده فرض نکنید.')),
+      _toolTile(Icons.info_outline, tr('About', 'درباره'), tr('Version and project status', 'نسخه و وضعیت پروژه'), () => _showToolDetails('About PlusVPN', 'درباره PlusVPN', 'PlusVPN Flutter client prototype. Native VPN engine, production traffic counters and several advanced tools remain under development.', 'نمونه کلاینت Flutter پروژه PlusVPN. موتور بومی VPN، شمارنده‌های ترافیک واقعی و چند ابزار پیشرفته همچنان در حال توسعه‌اند.')),
+    ]),
   ]);
+
+  Widget _toolsGroup(String title, List<Widget> items) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.only(left: 12, bottom: 10), child: Text(title,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF6B4E54)))),
+      panel(Column(children: items)),
+    ]),
+  );
+
+  void _showToolDetails(String titleEn, String titleFa, String bodyEn, String bodyFa) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr(titleEn, titleFa)),
+      content: SingleChildScrollView(child: Text(tr(bodyEn, bodyFa))),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))],
+    ));
+  }
 
   Widget _statTile(String label, String value, IconData icon) => Container(
     padding: const EdgeInsets.all(13),
