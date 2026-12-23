@@ -1486,6 +1486,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ],
   ]);
 
+  Future<void> _showDnsSettingsDialog() async {
+    if (!SingBox.instance.isInitialized) {
+      showPlusVpnMessage(tr('VPN core is not ready yet', 'هسته VPN هنوز آماده نیست'));
+      return;
+    }
+    try {
+      final rules = await SingBox.instance.getRoutingRules();
+      final dnsController = TextEditingController(text: rules.dnsServers.join('\\n'));
+      var blockAds = rules.blockAds;
+      var bypassLan = rules.bypassLan;
+      var mode = rules.mode;
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(tr('DNS & Routing', 'DNS و مسیریابی')),
+            content: SingleChildScrollView(child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('DNS servers (one per line)', 'سرورهای DNS (هر خط یک سرور)')),
+                const SizedBox(height: 8),
+                TextField(controller: dnsController, minLines: 2, maxLines: 4,
+                  decoration: const InputDecoration(hintText: 'tls://1.1.1.1\\nhttps://dns.google/dns-query', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<SingBoxRoutingMode>(
+                  value: mode,
+                  decoration: InputDecoration(labelText: tr('Routing mode', 'حالت مسیریابی')),
+                  items: [
+                    DropdownMenuItem(value: SingBoxRoutingMode.proxyAll, child: Text(tr('Proxy all by default', 'پروکسی برای همه به‌صورت پیش‌فرض'))),
+                    DropdownMenuItem(value: SingBoxRoutingMode.proxyListed, child: Text(tr('Proxy listed domains only', 'فقط دامنه‌های فهرست‌شده از پروکسی'))),
+                  ],
+                  onChanged: (value) => setDialogState(() => mode = value ?? mode),
+                ),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Bypass local network', 'عبور مستقیم شبکه محلی')), value: bypassLan, onChanged: (v) => setDialogState(() => bypassLan = v)),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Block ads with engine rules', 'مسدودسازی تبلیغات با قوانین موتور')), value: blockAds, onChanged: (v) => setDialogState(() => blockAds = v)),
+              ],
+            )),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
+              FilledButton(onPressed: () async {
+                final servers = dnsController.text.split(RegExp(r'\\r?\\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+                try {
+                  await SingBox.instance.saveRoutingRules(rules.copyWith(dnsServers: servers, mode: mode, bypassLan: bypassLan, blockAds: blockAds));
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  showPlusVpnMessage(tr('DNS and routing settings saved', 'تنظیمات DNS و مسیریابی ذخیره شد'));
+                } catch (error) {
+                  showPlusVpnMessage(tr('Could not save settings: ', 'ذخیره تنظیمات ممکن نشد: ') + error.toString());
+                }
+              }, child: Text(tr('Save', 'ذخیره'))),
+            ],
+          ),
+        ),
+      );
+      dnsController.dispose();
+    } catch (error) {
+      showPlusVpnMessage(tr('Could not load routing settings: ', 'بارگیری تنظیمات مسیریابی ممکن نشد: ') + error.toString());
+    }
+  }
+
   Widget _toolsTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.handyman_outlined, tr('Tools', 'ابزارها'),
       tr('Settings, diagnostics and network utilities', 'تنظیمات، عیب‌یابی و ابزارهای شبکه')),
@@ -1498,7 +1559,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ]),
     _toolsGroup(tr('Core', 'هسته شبکه'), [
       _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Ports, routing, TUN and network behavior', 'پورت‌ها، مسیریابی، TUN و رفتار شبکه'), () => _showToolDetails('Network', 'شبکه', 'Core network settings include mixed/http/socks ports, TUN mode, routing, IPv6 and connection behavior. Changes are UI-only until the native core is connected.', 'تنظیمات شبکه شامل پورت‌های Mixed/HTTP/SOCKS، حالت TUN، مسیریابی، IPv6 و رفتار اتصال است. تغییرات تا اتصال هسته بومی صرفاً رابط کاربری هستند.')),
-      _toolTile(Icons.dns, tr('DNS', 'DNS'), tr('DNS mode, servers, fake-IP and rules', 'حالت DNS، سرورها، Fake-IP و قوانین'), () => _showToolDetails('DNS', 'DNS', 'DNS configuration covers enablement, listen address, upstream/fallback servers, fake-IP ranges and DNS routing rules. Engine-backed application is pending.', 'تنظیمات DNS شامل فعال‌سازی، آدرس شنود، سرورهای اصلی و جایگزین، محدوده Fake-IP و قوانین مسیریابی DNS است. اعمال تنظیمات به موتور نیاز دارد.')),
+      _toolTile(Icons.dns, tr('DNS', 'DNS'), tr('DNS mode, servers, fake-IP and rules', 'حالت DNS، سرورها، Fake-IP و قوانین'), _showDnsSettingsDialog),
       _toolTile(Icons.admin_panel_settings, tr('Access control', 'کنترل دسترسی'), tr('Choose which apps use the VPN', 'انتخاب برنامه‌های عبوری از VPN'), () => _showToolDetails('Access control', 'کنترل دسترسی', 'Android app-level include/exclude routing requires native VPN service and package selection permissions.', 'مسیریابی انتخابی برنامه‌های اندروید به سرویس VPN بومی و مجوز انتخاب بسته‌ها نیاز دارد.')),
       _toolTile(Icons.devices, tr('Tailscale', 'Tailscale'), tr('Status, devices and inbound options', 'وضعیت، دستگاه‌ها و تنظیمات ورودی'), () => _showToolDetails('Tailscale', 'Tailscale', 'Tailscale status, device list, inbound configuration and integration controls are listed for future native/core integration.', 'وضعیت Tailscale، فهرست دستگاه‌ها، تنظیمات Inbound و کنترل‌های یکپارچه‌سازی برای اتصال موتور در نظر گرفته شده‌اند.')),
     ]),
