@@ -98,6 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, String>> _configurations = [];
   int _selectedConfigurationIndex = 0;
   String _proxySearch = '';
+  String _mozillaCountry = 'DE';
 
   String? get _selectedCountryCode {
     if (_configurations.isEmpty || _selectedConfigurationIndex < 0 ||
@@ -711,10 +712,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 10),
     ])));
 
+  Future<void> _showMozillaLocations() async {
+    const locations = <Map<String, String>>[
+      {'code':'DE','name':'Germany','fa':'آلمان','city':'Frankfurt'},
+      {'code':'US','name':'United States','fa':'ایالات متحده','city':'New York'},
+      {'code':'GB','name':'United Kingdom','fa':'بریتانیا','city':'London'},
+      {'code':'FR','name':'France','fa':'فرانسه','city':'Paris'},
+      {'code':'NL','name':'Netherlands','fa':'هلند','city':'Amsterdam'},
+      {'code':'CA','name':'Canada','fa':'کانادا','city':'Toronto'},
+      {'code':'CH','name':'Switzerland','fa':'سوئیس','city':'Zurich'},
+      {'code':'SE','name':'Sweden','fa':'سوئد','city':'Stockholm'},
+      {'code':'ES','name':'Spain','fa':'اسپانیا','city':'Madrid'},
+      {'code':'IT','name':'Italy','fa':'ایتالیا','city':'Milan'},
+      {'code':'JP','name':'Japan','fa':'ژاپن','city':'Tokyo'},
+      {'code':'SG','name':'Singapore','fa':'سنگاپور','city':'Singapore'},
+    ];
+    final chosen = await showModalBottomSheet<String>(context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFFFFF9F7), builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(18), child: Row(children: [
+            Expanded(child: Text(tr('Mozilla VPN locations', 'مکان‌های موزیلا VPN'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            Text(tr('Account required', 'نیازمند حساب'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          ])),
+          const Divider(height: 1),
+          Expanded(child: ListView.builder(itemCount: locations.length, itemBuilder: (ctx, i) {
+            final item = locations[i];
+            final code = item['code']!;
+            return ListTile(leading: Text(_flagEmoji(code), style: const TextStyle(fontSize: 28)),
+              title: Text(tr(item['name']!, item['fa']!)), subtitle: Text(item['city']!),
+              trailing: code == _mozillaCountry ? const Icon(Icons.check_circle, color: Color(0xFFED1844)) : const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(ctx, code));
+          })),
+          Padding(padding: const EdgeInsets.all(14), child: Text(tr('Location list is a UI preview; actual server locations and ping require a signed-in Mozilla account and engine access.', 'این فهرست پیش‌نمایش رابط است؛ مکان‌های واقعی سرور و پینگ به ورود حساب موزیلا و دسترسی موتور نیاز دارند.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
+        ]))));
+    if (chosen != null && mounted) setState(() => _mozillaCountry = chosen);
+  }
+
   Widget _proxiesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.language, tr('Proxies', 'پروکسی‌ها'),
       tr('Your imported proxy endpoints', 'فهرست اتصال‌های پروکسی واردشده')),
     const SizedBox(height: 18),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFF9E3E7), borderRadius: BorderRadius.circular(15)),
+          child: const Icon(Icons.public, color: Color(0xFFED1844), size: 26)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Mozilla VPN / Firefox VPN', 'موزیلا VPN / فایرفاکس VPN'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(tr('Account-based locations and endpoint details', 'مکان‌های وابسته به حساب و جزئیات اتصال'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+        ])),
+        Text(_flagEmoji(_mozillaCountry), style: const TextStyle(fontSize: 27)),
+      ]),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: _showMozillaLocations, icon: const Icon(Icons.flag_outlined), label: Text(tr('Locations & details', 'کشورها و جزئیات')))),
+        const SizedBox(width: 8),
+        Expanded(child: FilledButton.icon(onPressed: () => showPlusVpnMessage(tr('Mozilla account login and native Firefox VPN integration are not connected yet.', 'ورود حساب موزیلا و اتصال موتور Firefox VPN هنوز پیاده‌سازی نشده است.')), icon: const Icon(Icons.network_ping), label: Text(tr('Test locations', 'تست مکان‌ها')))),
+      ]),
+      const SizedBox(height: 8),
+      Text(tr('Inspired by Bridge: account, location, quota and ping testing. Real availability requires Mozilla authentication and native integration.', 'با الهام از Bridge: حساب، مکان، سهمیه و تست پینگ. دسترسی واقعی به احراز هویت موزیلا و یکپارچه‌سازی Native نیاز دارد.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+    ])),
+    const SizedBox(height: 16),
     panel(Row(children: [
       Expanded(child: _statTile(tr('Total proxies','تعداد پروکسی‌ها'), _configurations.length.toString(), Icons.dns_outlined)),
       const SizedBox(width: 10),
