@@ -1932,12 +1932,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     const SizedBox(height: 16),
     _toolsGroup(tr('Traffic & diagnostics', 'ترافیک و عیب‌یابی'), [
       _toolTile(Icons.receipt_long, tr('Logs', 'گزارش‌ها'), tr('All events, warnings and errors', 'همه رویدادها، هشدارها و خطاها'), _showLogsDialog),
-      _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect connection requests when engine support is available', 'مشاهده درخواست‌های اتصال با پشتیبانی موتور شبکه'), () => _showToolDetails('Requests', 'درخواست‌ها', 'Connection request history and per-request details require the native proxy core.', 'تاریخچه درخواست‌ها و جزئیات هر درخواست به هسته بومی پروکسی نیاز دارد.')),
+      _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect active and recent network connections', 'مشاهده اتصال‌های فعال و اخیر شبکه'), _showConnectionsDialog),
       _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Refresh routing rule-sets and inspect update results', 'به‌روزرسانی منابع قوانین مسیریابی و مشاهده نتیجه'), _refreshRuleResources),
-      _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Upload, download and session totals', 'آمار ارسال، دریافت و مصرف نشست'), () => _showToolDetails('Traffic usage', 'مصرف ترافیک', 'Live counters and session history need native tunnel traffic statistics; no simulated values are shown.', 'آمار زنده و تاریخچه نشست به شمارنده‌های ترافیک تونل بومی نیاز دارد؛ مقدار شبیه‌سازی‌شده نمایش داده نمی‌شود.')),
+      _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Live upload, download and session totals', 'آمار زنده ارسال، دریافت و مصرف نشست'), _showTrafficUsageDialog),
     ]),
     _toolsGroup(tr('Core', 'هسته شبکه'), [
-      _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Ports, routing, TUN and network behavior', 'پورت‌ها، مسیریابی، TUN و رفتار شبکه'), () => _showToolDetails('Network', 'شبکه', 'Core network settings include mixed/http/socks ports, TUN mode, routing, IPv6 and connection behavior. Changes are UI-only until the native core is connected.', 'تنظیمات شبکه شامل پورت‌های Mixed/HTTP/SOCKS، حالت TUN، مسیریابی، IPv6 و رفتار اتصال است. تغییرات تا اتصال هسته بومی صرفاً رابط کاربری هستند.')),
+      _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Engine version and Android VPN system options', 'نسخه موتور و گزینه‌های سیستمی VPN اندروید'), _showNetworkSettingsDialog),
       _toolTile(Icons.dns, tr('DNS', 'DNS'), tr('DNS mode, servers, fake-IP and rules', 'حالت DNS، سرورها، Fake-IP و قوانین'), _showDnsSettingsDialog),
       _toolTile(Icons.admin_panel_settings, tr('Access control', 'کنترل دسترسی'), tr('Choose Android apps routed through the VPN', 'انتخاب برنامه‌های اندرویدی عبوری از VPN'), _showAppAccessControlDialog),
       _toolTile(Icons.devices, tr('Tailscale', 'Tailscale'), tr('Status, devices and inbound options', 'وضعیت، دستگاه‌ها و تنظیمات ورودی'), () => _showToolDetails('Tailscale', 'Tailscale', 'Tailscale status, device list, inbound configuration and integration controls are listed for future native/core integration.', 'وضعیت Tailscale، فهرست دستگاه‌ها، تنظیمات Inbound و کنترل‌های یکپارچه‌سازی برای اتصال موتور در نظر گرفته شده‌اند.')),
@@ -1953,9 +1953,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
       _toolTile(Icons.palette_outlined, tr('Theme', 'پوسته'), tr('PlusVPN color theme', 'پوسته رنگی PlusVPN'), () => _showToolDetails('Theme', 'پوسته', 'PlusVPN currently uses its approved pale rose background, cream cards and red accent palette. Theme presets and persistence can be added later.', 'فعلاً رنگ‌بندی تأییدشده PlusVPN شامل پس‌زمینه صورتی روشن، کارت کرم و رنگ تأکیدی قرمز است. پوسته‌های دیگر و ذخیره‌سازی در آینده اضافه می‌شوند.')),
       _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore profiles, language and routing rules', 'خروجی و بازیابی پروفایل‌ها، زبان و قوانین مسیریابی'), _showBackupRestoreDialog),
-      _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Startup, notifications and app behavior', 'شروع برنامه، اعلان‌ها و رفتار عمومی'), () => _showToolDetails('General', 'عمومی', 'General preferences planned: startup behavior, notifications, language, confirmation prompts and diagnostic logging.', 'تنظیمات عمومی شامل رفتار شروع، اعلان‌ها، زبان، تأیید عملیات و گزارش خطا در نظر گرفته شده است.')),
+      _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Notification permission and system VPN preferences', 'مجوز اعلان و تنظیمات سیستمی VPN'), _showGeneralSettingsDialog),
       _toolTile(Icons.keyboard_outlined, tr('Hotkey', 'میانبر صفحه‌کلید'), tr('Keyboard shortcut configuration', 'تنظیم میانبرهای صفحه‌کلید'), () => _showToolDetails('Hotkey', 'میانبر صفحه‌کلید', 'FlClash includes configurable desktop hotkeys. PlusVPN will show this only on supported platforms after keyboard shortcut handling is added.', 'FlClash میانبرهای قابل تنظیم دسکتاپ دارد. در PlusVPN پس از افزودن پشتیبانی میانبر، این گزینه در پلتفرم‌های سازگار فعال می‌شود.')),
-      _toolTile(Icons.developer_mode, tr('Developer mode', 'حالت توسعه‌دهنده'), tr('Diagnostics and advanced developer options', 'عیب‌یابی و گزینه‌های پیشرفته توسعه'), () => _showToolDetails('Developer mode', 'حالت توسعه‌دهنده', 'Developer options should include diagnostic logs, core version, configuration validation and safe troubleshooting actions. Not enabled as a privileged mode yet.', 'گزینه‌های توسعه باید گزارش تشخیصی، نسخه هسته، اعتبارسنجی پیکربندی و ابزار عیب‌یابی امن را شامل شود. هنوز حالت دارای دسترسی ویژه فعال نشده است.')),
+      _toolTile(Icons.developer_mode, tr('Developer mode', 'حالت توسعه‌دهنده'), tr('Core version, platform details and generated config status', 'نسخه هسته، اطلاعات پلتفرم و وضعیت پیکربندی'), _showDeveloperInfoDialog),
     ]),
     _toolsGroup(tr('Other', 'سایر'), [
       _toolTile(Icons.gavel, tr('Disclaimer', 'سلب مسئولیت'), tr('Privacy, security and usage notice', 'اطلاعیه حریم خصوصی، امنیت و استفاده'), () => _showToolDetails('Disclaimer', 'سلب مسئولیت', 'PlusVPN is a client interface in development. VPN protection depends on a working native tunnel; do not assume traffic is protected while the engine is unavailable.', 'PlusVPN در حال توسعه است. حفاظت VPN به تونل بومی فعال وابسته است؛ تا زمان در دسترس نبودن موتور، ترافیک را محافظت‌شده فرض نکنید.')),
@@ -1971,6 +1971,128 @@ class _DashboardScreenState extends State<DashboardScreen> {
       panel(Column(children: items)),
     ]),
   );
+
+  void _showTrafficUsageDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StreamBuilder<SingBoxConnectionStats>(
+        stream: SingBox.instance.watchConnectionStats(),
+        builder: (context, snapshot) {
+          final stats = snapshot.data ?? _liveStats;
+          return AlertDialog(
+            title: Text(tr('Live traffic usage', 'مصرف زنده ترافیک')),
+            content: SizedBox(
+              width: 360,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _statTile(tr('Upload speed', 'سرعت ارسال'), _formatTrafficRate(stats?.uploadSpeed ?? 0), Icons.arrow_upward),
+                const SizedBox(height: 8),
+                _statTile(tr('Download speed', 'سرعت دریافت'), _formatTrafficRate(stats?.downloadSpeed ?? 0), Icons.arrow_downward),
+                const SizedBox(height: 8),
+                _statTile(tr('Uploaded total', 'مجموع ارسال'), _formatTrafficTotal(stats?.uploadTotal ?? 0), Icons.upload),
+                const SizedBox(height: 8),
+                _statTile(tr('Downloaded total', 'مجموع دریافت'), _formatTrafficTotal(stats?.downloadTotal ?? 0), Icons.download),
+                const SizedBox(height: 8),
+                _statTile(tr('Session duration', 'مدت نشست'), _formatSessionDuration(stats?.duration), Icons.timer_outlined),
+                if (!connected) Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(tr('Connect to start live traffic measurement.', 'برای شروع اندازه‌گیری زنده ترافیک، VPN را وصل کنید.'),
+                    style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                ),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _showNetworkSettingsDialog() async {
+    try {
+      final platform = await SingBox.instance.getPlatformVersion() ?? 'Unknown';
+      final core = await SingBox.instance.getSingBoxVersion();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Network engine', 'هسته شبکه')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Platform: $platform'),
+            const SizedBox(height: 6),
+            Text('sing-box: $core'),
+            const SizedBox(height: 12),
+            Text(tr('DNS and routing rules are configured in the DNS section. Android always-on VPN and kill-switch options are managed by the system.', 'قوانین DNS و مسیریابی در بخش DNS تنظیم می‌شوند. گزینه‌های Always-on VPN و Kill Switch اندروید از تنظیمات سیستم مدیریت می‌شوند.')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))),
+            FilledButton(onPressed: () async {
+              Navigator.pop(ctx);
+              await SingBox.instance.openVpnSettings();
+            }, child: Text(tr('System VPN settings', 'تنظیمات VPN سیستم'))),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not read network engine information: $error', 'خواندن اطلاعات هسته شبکه ممکن نشد: $error'));
+    }
+  }
+
+  Future<void> _showDeveloperInfoDialog() async {
+    try {
+      final core = await SingBox.instance.getSingBoxVersion();
+      final platform = await SingBox.instance.getPlatformVersion() ?? 'Unknown';
+      final config = await SingBox.instance.getLastConfig();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Developer diagnostics', 'عیب‌یابی توسعه‌دهنده')),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('sing-box: $core'),
+              Text('Platform: $platform'),
+              Text('Tunnel initialized: ' + SingBox.instance.isInitialized.toString()),
+              Text('Tunnel connected: ' + SingBox.instance.isConnected.toString()),
+              Text('Last generated config: ' + (config == null ? 'not available' : config.length.toString() + ' characters')),
+              const SizedBox(height: 10),
+              Text(tr('Use Logs to inspect detailed engine and application events.', 'برای مشاهده جزئیات رویدادهای موتور و برنامه، بخش گزارش‌ها را باز کنید.')),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))),
+            FilledButton(onPressed: () { Navigator.pop(ctx); _showLogsDialog(); },
+              child: Text(tr('Open logs', 'مشاهده گزارش‌ها'))),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Developer diagnostics failed: $error', 'عیب‌یابی توسعه‌دهنده ناموفق بود: $error'));
+    }
+  }
+
+  Future<void> _showGeneralSettingsDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('General settings', 'تنظیمات عمومی')),
+        content: Text(tr('Language is controlled by the Language setting. Notification permission and Android always-on VPN are managed through the system.', 'زبان از گزینه زبان تغییر می‌کند. مجوز اعلان و Always-on VPN اندروید از طریق سیستم مدیریت می‌شوند.')),
+        actions: [
+          TextButton(onPressed: () async {
+            Navigator.pop(ctx);
+            final granted = await SingBox.instance.requestNotificationPermission();
+            if (mounted) showPlusVpnMessage(granted
+                ? tr('Notification permission granted', 'مجوز اعلان داده شد')
+                : tr('Notification permission was not granted', 'مجوز اعلان داده نشد'));
+          }, child: Text(tr('Notification permission', 'مجوز اعلان'))),
+          FilledButton(onPressed: () async {
+            Navigator.pop(ctx);
+            await SingBox.instance.openVpnSettings();
+          }, child: Text(tr('System VPN settings', 'تنظیمات VPN سیستم'))),
+        ],
+      ),
+    );
+  }
 
   void _showConnectionsDialog() {
     if (!connected) {
