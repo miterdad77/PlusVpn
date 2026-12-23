@@ -97,16 +97,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _persistProfile() async {
+  Future<void> _persistProfile({String? previousContent}) async {
     try {
       if (hasProfile && _profileContent != null) {
-        final i = _savedProfiles.indexWhere((p) => p['content'] == _profileContent);
-        // Match by exact profile content first. A name-only OR match can overwrite
-        // a different saved profile when users keep multiple profiles with the same name.
-        final matchingName = i < 0 ? _savedProfiles.indexWhere((p) => p['name'] == selectedProfile && p['format'] == _profileFormat) : -1;
-        final targetIndex = i >= 0 ? i : matchingName;
+        // Update only the exact active record (or its previous content when an
+        // edit changes the body). Never use a name-only match: distinct profiles
+        // can legitimately arrive with the same filename or subscription name.
+        var targetIndex = _savedProfiles.indexWhere((p) => p['content'] == _profileContent);
+        if (targetIndex < 0 && previousContent != null) {
+          targetIndex = _savedProfiles.indexWhere((p) => p['content'] == previousContent);
+        }
         final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!};
-        if (targetIndex >= 0) _savedProfiles[targetIndex] = record; else _savedProfiles.add(record);
+        if (targetIndex >= 0) {
+          _savedProfiles[targetIndex] = record;
+        } else {
+          _savedProfiles.add(record);
+        }
       }
       await _secureStore.write(key: _profilesSecretKey, value: jsonEncode(_savedProfiles));
       if (hasProfile && _profileContent != null) {
@@ -699,11 +705,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showPlusVpnMessage(tr('Invalid profile syntax; changes were not saved', 'ساختار پروفایل معتبر نیست؛ تغییرات ذخیره نشد'));
       return;
     }
+    final previousContent = _profileContent;
     setState(() {
       _profileContent = edited;
       _refreshConfigurations(edited, _profileFormat);
     });
-    await _persistProfile();
+    await _persistProfile(previousContent: previousContent);
     showPlusVpnMessage(tr('Profile content updated', 'محتوای پروفایل به‌روزرسانی شد'));
   }
 
@@ -1171,9 +1178,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     if (!mounted) return;
+    // Re-importing identical content selects the existing saved profile.
+    // Different content always gets its own record, even when filenames or
+    // subscription names are identical.
+    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
+    final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
+    var uniqueName = existing?['name'] ?? baseName;
+    if (existing == null) {
+      var suffix = 2;
+      while (_savedProfiles.any((p) => p['name'] == uniqueName)) {
+        uniqueName = '$baseName ($suffix)';
+        suffix++;
+      }
+    }
     _runtimeServerConfigs = [];
     setState(() {
-      selectedProfile = name;
+      selectedProfile = uniqueName;
       hasProfile = true;
       _profileContent = content;
       _profileFormat = format;
@@ -1780,7 +1800,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ]);
 
   Widget _profilesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [Expanded(child: Text('${_savedProfiles.length} ${tr('saved profiles', 'پروفایل ذخیره‌شده')}', style: const TextStyle(color: Colors.blueGrey))), TextButton.icon(onPressed: _showSavedProfiles, icon: const Icon(Icons.swap_horiz), label: Text(tr('Switch profile', 'تغییر پروفایل')))]),
+    Row(children: [
+      Expanded(child: Text('${_savedProfiles.length} ${tr('saved profiles', 'پروفایل ذخیره‌شده')}', style: const TextStyle(color: Colors.blueGrey))),
+      TextButton.icon(onPressed: _showSavedProfiles, icon: const Icon(Icons.swap_horiz), label: Text(tr('Saved profiles', 'پروفایل‌ها'))),
+      const SizedBox(width: 4),
+      FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.add, size: 18), label: Text(tr('Add', 'افزودن'))),
+    ]),
     const SizedBox(height: 8),
     _sectionHeader(Icons.description_outlined, tr('Profiles', 'پروفایل‌ها'),
       tr('Manage imported connection profiles', 'مدیریت پروفایل‌های اتصال واردشده')),
