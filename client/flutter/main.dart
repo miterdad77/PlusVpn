@@ -957,6 +957,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       tr('Settings, diagnostics and network utilities', 'تنظیمات، عیب‌یابی و ابزارهای شبکه')),
     const SizedBox(height: 16),
     _toolsGroup(tr('Traffic & diagnostics', 'ترافیک و عیب‌یابی'), [
+      _toolTile(Icons.receipt_long, tr('Logs', 'گزارش‌ها'), tr('All events, warnings and errors', 'همه رویدادها، هشدارها و خطاها'), _showLogsDialog),
       _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect connection requests when engine support is available', 'مشاهده درخواست‌های اتصال با پشتیبانی موتور شبکه'), () => _showToolDetails('Requests', 'درخواست‌ها', 'Connection request history and per-request details require the native proxy core.', 'تاریخچه درخواست‌ها و جزئیات هر درخواست به هسته بومی پروکسی نیاز دارد.')),
       _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Manage routing and geo databases', 'مدیریت منابع مسیریابی و پایگاه‌های Geo'), () => _showToolDetails('Resources', 'منابع', 'GeoIP, GeoSite and rule resources are managed by the proxy engine. PlusVPN will expose update status and manual refresh after engine integration.', 'منابع GeoIP، GeoSite و قوانین توسط موتور پروکسی مدیریت می‌شوند. پس از اتصال موتور، وضعیت و به‌روزرسانی دستی اضافه می‌شود.')),
       _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Upload, download and session totals', 'آمار ارسال، دریافت و مصرف نشست'), () => _showToolDetails('Traffic usage', 'مصرف ترافیک', 'Live counters and session history need native tunnel traffic statistics; no simulated values are shown.', 'آمار زنده و تاریخچه نشست به شمارنده‌های ترافیک تونل بومی نیاز دارد؛ مقدار شبیه‌سازی‌شده نمایش داده نمی‌شود.')),
@@ -996,6 +997,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
       panel(Column(children: items)),
     ]),
   );
+
+  void _showLogsDialog() {
+    showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
+      var filter = 0;
+      return AlertDialog(
+        title: Text(tr('Application logs', 'گزارش‌های برنامه')),
+        content: SizedBox(width: 440, height: 360, child: Column(children: [
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 0, label: Text(tr('All', 'همه')), icon: const Icon(Icons.list_alt)),
+              ButtonSegment(value: 1, label: Text(tr('Error', 'خطا')), icon: const Icon(Icons.error_outline)),
+              ButtonSegment(value: 2, label: Text(tr('Warning', 'هشدار')), icon: const Icon(Icons.warning_amber_outlined)),
+            ],
+            selected: {filter},
+            onSelectionChanged: (value) => setDialogState(() => filter = value.first),
+          ),
+          const SizedBox(height: 12),
+          Expanded(child: Container(width: double.infinity, padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFF7EFF0), borderRadius: BorderRadius.circular(14)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(filter == 1 ? Icons.error_outline : filter == 2 ? Icons.warning_amber_outlined : Icons.receipt_long,
+                color: filter == 1 ? const Color(0xFFED1844) : filter == 2 ? const Color(0xFFE59A26) : const Color(0xFF526DDB), size: 32),
+              const SizedBox(height: 10),
+              Text(tr('No runtime logs are available yet', 'هنوز گزارش اجرایی ثبت نشده'), textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(tr('Live log collection will appear here after the native VPN/proxy engine is connected. This filter is ready, but no sample entries are fabricated.', 'با اتصال موتور Native VPN/Proxy، گزارش‌های زنده اینجا نمایش داده می‌شوند. فیلترها آماده‌اند اما گزارش نمونه یا ساختگی نشان داده نمی‌شود.'), textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+            ]))),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+      );
+    }));
+  }
 
   void _showToolDetails(String titleEn, String titleFa, String bodyEn, String bodyFa) {
     showDialog<void>(context: context, builder: (ctx) => AlertDialog(
