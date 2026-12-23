@@ -299,6 +299,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return names[upper];
   }
 
+  List<Map<String, String>> _extractProxyGroups(String content, String format) {
+    if (format == 'conf') return [];
+    try {
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      if (decoded is! Map) return [];
+      dynamic rawGroups;
+      for (final entry in decoded.entries) {
+        if (entry.key.toString().toLowerCase().replaceAll('_', '-') == 'proxy-groups') {
+          rawGroups = entry.value;
+          break;
+        }
+      }
+      if (rawGroups is! List) return [];
+      return rawGroups.whereType<Map>().map((group) => {
+        'name': (group['name'] ?? 'Proxy Group').toString(),
+        'type': (group['type'] ?? 'select').toString(),
+        'members': group['proxies'] is List ? (group['proxies'] as List).map((e) => e.toString()).join(', ') : '',
+      }).toList();
+    } catch (_) { return []; }
+  }
+
   List<Map<String, String>> _extractConfigurations(dynamic decoded) {
     dynamic rawList;
     if (decoded is Map) rawList = decoded['proxies'] ?? decoded['outbounds'];
@@ -1403,6 +1424,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Expanded(child: OutlinedButton.icon(onPressed: _exportProfile, icon: const Icon(Icons.file_download_outlined),
             label: Text(tr('Export','خروجی')))),
         ]),
+      ])),
+      const SizedBox(height: 16),
+      const SizedBox(height: 16),
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading(Icons.hub_outlined, tr('Proxy Group', 'گروه‌های پروکسی')),
+        const SizedBox(height: 10),
+        if (_extractProxyGroups(_profileContent!, _profileFormat).isEmpty)
+          Text(tr('No proxy groups declared in this profile', 'در این پروفایل گروه پروکسی تعریف نشده است'),
+            style: const TextStyle(color: Colors.blueGrey, fontSize: 12))
+        else
+          ..._extractProxyGroups(_profileContent!, _profileFormat).map((group) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFF3F5FF), borderRadius: BorderRadius.circular(16)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.hub_outlined, color: Color(0xFF526DDB)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(group['name']!, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(group['type']!.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                  if (group['members']!.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(group['members']!, style: const TextStyle(fontSize: 12), maxLines: 3, overflow: TextOverflow.ellipsis),
+                  ],
+                ])),
+              ]),
+            ),
+          )),
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
