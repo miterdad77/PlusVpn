@@ -38,6 +38,8 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Generate Android Gradle wrapper in a clean project
         run: |
           mkdir -p /tmp/gradle-wrapper-project
