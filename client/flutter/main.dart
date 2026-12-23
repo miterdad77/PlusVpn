@@ -384,6 +384,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           break;
         }
       }
+      if (rawGroups is! List) {
+        final outbounds = decoded['outbounds'];
+        if (outbounds is List) {
+          rawGroups = outbounds.where((item) =>
+              item is Map && ['selector', 'urltest'].contains(item['type']?.toString())).toList();
+        }
+      }
       if (rawGroups is! List) return [];
       return rawGroups.whereType<Map>().map((group) => {
         'name': (group['name'] ?? 'Proxy Group').toString(),
@@ -400,6 +407,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, String>> _extractConfigurations(dynamic decoded) {
     dynamic rawList;
     if (decoded is Map) rawList = decoded['proxies'] ?? decoded['outbounds'];
+    if (decoded is List) rawList = decoded;
     if (rawList is! List) return [];
     final result = <Map<String, String>>[];
     for (var i = 0; i < rawList.length; i++) {
