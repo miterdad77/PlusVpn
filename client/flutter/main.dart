@@ -680,21 +680,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text(_configurations[i]['country'] ?? tr('Country not specified','کشور مشخص نشده'),
                     style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
                 ])),
-                IconButton(
-                  tooltip: tr('Test config', 'تست کانفیگ'),
-                  icon: const Icon(Icons.play_circle_outline, color: Color(0xFF526DDB)),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => showPlusVpnMessage(tr(
-                    'Config test needs the native proxy/tunnel engine; this item is selected for testing.',
-                    'تست این کانفیگ به موتور بومی پروکسی/تونل نیاز دارد؛ این مورد برای تست انتخاب شد.')),
-                ),
-                IconButton(
-                  tooltip: tr('TCP ping', 'پینگ TCP'),
-                  icon: const Icon(Icons.network_ping, color: Color(0xFFED1844)),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => showPlusVpnMessage(tr(
-                    'Per-config TCP ping is pending native engine integration.',
-                    'پینگ TCP تک‌کانفیگ پس از اتصال موتور بومی فعال می‌شود.')),
+                PopupMenuButton<int>(
+                  tooltip: tr('Configuration actions', 'عملیات کانفیگ'),
+                  icon: const Icon(Icons.more_vert, color: Color(0xFF526DDB)),
+                  onSelected: (action) {
+                    setState(() => _selectedConfigurationIndex = i);
+                    _handleProfileAction(action);
+                  },
+                  itemBuilder: (context) => [
+                    _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
+                    _profileMenuItem(1, Icons.qr_code, 'اشتراک با QR', 'Share via QR'),
+                    _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
+                    _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
+                    _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
+                    _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
+                    _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+                    _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
+                    _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
+                    _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
+                  ],
                 ),
                 if (i == _selectedConfigurationIndex)
                   const Icon(Icons.check_circle, color: Color(0xFF526DDB)),
