@@ -194,25 +194,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _restoreLocalData();
-    _statsSubscription = SingBox.instance.watchConnectionStats().listen((stats) {
-      if (mounted) setState(() => _liveStats = stats);
-    }, onError: (Object error) => _recordLog('WARNING', 'Live traffic stats unavailable: $error'));
-    _groupsSubscription = SingBox.instance.watchGroups().listen((groups) {
-      if (mounted) setState(() => _liveGroups = groups);
-    }, onError: (Object error) => _recordLog('WARNING', 'Could not read live proxy groups: $error'));
-    _tunnelSubscription = SingBox.instance.watchConnectionStatus().listen(
-      (status) {
-        if (!mounted) return;
-        final next = status == SingBoxConnectionStatus.connected;
-        final changed = connected != next;
-        setState(() { connected = next; _tunnelStateKnown = true; });
-        if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'sing-box VPN connected' : 'sing-box VPN disconnected');
-      },
-      onError: (Object error) {
-        _recordLog('ERROR', 'sing-box status stream failed: $error');
-        if (mounted) setState(() => _tunnelStateKnown = false);
-      },
-    );
+    // The app entry point initializes sing-box before runApp. Keeping this guard
+    // also lets widget tests and preview hosts render the UI without native VPN channels.
+    if (SingBox.instance.isInitialized) {
+      _statsSubscription = SingBox.instance.watchConnectionStats().listen((stats) {
+        if (mounted) setState(() => _liveStats = stats);
+      }, onError: (Object error) => _recordLog('WARNING', 'Live traffic stats unavailable: $error'));
+      _groupsSubscription = SingBox.instance.watchGroups().listen((groups) {
+        if (mounted) setState(() => _liveGroups = groups);
+      }, onError: (Object error) => _recordLog('WARNING', 'Could not read live proxy groups: $error'));
+      _tunnelSubscription = SingBox.instance.watchConnectionStatus().listen(
+        (status) {
+          if (!mounted) return;
+          final next = status == SingBoxConnectionStatus.connected;
+          final changed = connected != next;
+          setState(() { connected = next; _tunnelStateKnown = true; });
+          if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'sing-box VPN connected' : 'sing-box VPN disconnected');
+        },
+        onError: (Object error) {
+          _recordLog('ERROR', 'sing-box status stream failed: $error');
+          if (mounted) setState(() => _tunnelStateKnown = false);
+        },
+      );
+    }
   }
 
   @override
