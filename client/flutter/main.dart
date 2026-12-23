@@ -1130,6 +1130,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 4:
         _renameProfile();
         return;
+      case 5:
+        showPlusVpnMessage(tr('Move to Group is not available for this profile yet', 'انتقال به گروه برای این پروفایل هنوز پیاده‌سازی نشده است'));
+        return;
       case 9:
         _deleteProfile();
         return;
@@ -1154,7 +1157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget profileMenu() => PopupMenuButton<int>(
     tooltip: tr('Profile actions', 'عملیات پروفایل'),
-    constraints: const BoxConstraints(minWidth: 0, maxWidth: 230),
+    constraints: const BoxConstraints(minWidth: 0, maxWidth: 194),
     onSelected: _handleProfileAction,
     itemBuilder: (context) => [
       _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
@@ -1162,9 +1165,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
       _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
       _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-            _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
-      _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
-      _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
+      _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to Group'),
+      _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as File'),
+      _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP Ping'),
+      _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real Delay'),
       const PopupMenuItem<int>(
         enabled: false,
         height: 1,
@@ -1179,23 +1183,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PopupMenuItem<int> _profileMenuItem(
     int value, IconData icon, String fa, String en, {bool destructive = false}
   ) {
-    // Keep ordinary actions compact on one line; only the subscription-link
-    // action gets extra height when its localized label needs a second line.
+    // Fixed RTL row order keeps every icon on the right in both app languages.
+    // The compact width follows the supplied reference while long labels wrap.
     final label = tr(en, fa);
-    final wraps = value == 2;
+    final wraps = value == 1 || value == 2 || value == 6;
     return PopupMenuItem<int>(
       value: value,
-      height: wraps ? 48 : 38,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 0),
+      height: wraps ? 46 : 38,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 0),
       child: SizedBox(
-        width: 190,
+        width: 174,
         child: Row(
           textDirection: TextDirection.rtl,
           children: [
             Icon(icon, size: 18, color: destructive ? const Color(0xFFED1844) : null),
-            const SizedBox(width: 7),
+            const SizedBox(width: 6),
             Expanded(child: Text(
               label,
+              textAlign: TextAlign.right,
               maxLines: wraps ? 2 : 1,
               softWrap: wraps,
               overflow: TextOverflow.ellipsis,
