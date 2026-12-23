@@ -133,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) setState(() => _tunnelRequestInProgress = false);
     }
   }
-  String selectedProfile = 'No profile selected';
+  String selectedProfile = tr('No profile selected', 'پروفایلی انتخاب نشده');
   String? _profileContent;
   String _profileFormat = 'yaml';
   List<Map<String, String>> _configurations = [];
@@ -441,7 +441,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? 'json'
         : _profileFormat == 'conf' ? 'conf' : 'yaml';
     var fileName = selectedProfile.trim();
-    if (fileName.isEmpty || fileName == 'No profile selected') {
+    if (fileName.isEmpty || !hasProfile) {
       fileName = 'plusvpn-profile.$extension';
     } else if (!fileName.toLowerCase().endsWith('.$extension')) {
       fileName = '$fileName.$extension';
