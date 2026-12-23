@@ -4,21 +4,27 @@ allprojects {
         mavenCentral()
     }
 }
+
 rootProject.buildDir = "../build"
+
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
+
+    // Apply the required Android SDK level as soon as each Android
+    // plugin creates its extension. Avoid afterEvaluate: with modern
+    // Gradle/AGP evaluation ordering, a project may already be evaluated.
+    plugins.withId("com.android.application") {
+        extensions.getByName("android").compileSdk = 36
+    }
+    plugins.withId("com.android.library") {
+        extensions.getByName("android").compileSdk = 36
+    }
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
-subprojects {
-    afterEvaluate { project ->
-        def androidExtension = project.extensions.findByName("android")
-        if (androidExtension != null) {
-            androidExtension.compileSdk = 36
-        }
-    }
-}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
