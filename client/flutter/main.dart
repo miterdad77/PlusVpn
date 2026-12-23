@@ -607,7 +607,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     panel(Row(children: [
       Expanded(child: _statTile(tr('Total proxies','تعداد پروکسی‌ها'), _configurations.length.toString(), Icons.dns_outlined)),
       const SizedBox(width: 10),
-      Expanded(child: _statTile(tr('Selected','انتخاب‌شده'), _configurations.isEmpty ? '—' : '1', Icons.check_circle_outline)),
+      Expanded(child: _statTile(tr('Selected','انتخاب‌شده'), _configurations.isEmpty ? '—' : (_selectedConfigurationIndex + 1).toString(), Icons.check_circle_outline)),
     ])),
     const SizedBox(height: 16),
     if (_configurations.isEmpty)
@@ -619,7 +619,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         heading(Icons.dns_outlined, tr('Available configurations','کانفیگ‌های موجود')),
         const SizedBox(height: 8),
+        TextField(
+          onChanged: (value) => setState(() => _proxySearch = value),
+          decoration: InputDecoration(
+            hintText: tr('Search by name or country', 'جست‌وجو بر اساس نام یا کشور'),
+            prefixIcon: const Icon(Icons.search, color: Color(0xFF526DDB)),
+            suffixIcon: _proxySearch.isEmpty ? null : IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () => setState(() => _proxySearch = ''),
+            ),
+            filled: true,
+            fillColor: const Color(0xFFF3F5FF),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (!_configurations.any((config) => config['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) || (config['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase())))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Center(child: Text(tr('No matching proxies', 'پروکسی مطابق جست‌وجو پیدا نشد'), style: const TextStyle(color: Colors.blueGrey))),
+          ),
         for (var i = 0; i < _configurations.length; i++)
+          if (_configurations[i]['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) || (_configurations[i]['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase()))
           InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () => setState(() => _selectedConfigurationIndex = i),
