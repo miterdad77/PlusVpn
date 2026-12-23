@@ -89,6 +89,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showPlusVpnMessage(tr('Import a profile before connecting', 'برای اتصال ابتدا یک پروفایل وارد کنید'));
       return;
     }
+    if (!connected && _profileFormat != 'conf') {
+      showPlusVpnMessage(tr('This engine currently accepts WireGuard .conf profiles only', 'موتور فعلاً فقط پروفایل WireGuard با فرمت conf را می‌پذیرد'));
+      return;
+    }
     if (_tunnelRequestInProgress) return;
     setState(() => _tunnelRequestInProgress = true);
     _recordLog('INFO', connected ? 'Disconnect requested' : 'Connect requested for $selectedProfile');
