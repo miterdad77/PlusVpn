@@ -2649,8 +2649,54 @@ class CountryFlag extends StatelessWidget {
       boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 3, offset: Offset(0, 1))],
     ),
     clipBehavior: Clip.antiAlias,
-    child: Text(emoji, style: TextStyle(fontSize: height * .78, height: 1), textAlign: TextAlign.center),
+    child: emoji == '🌐'
+        ? const CustomPaint(painter: _PixelWorldMapPainter(), size: Size.infinite)
+        : Text(emoji, style: TextStyle(fontSize: height * .78, height: 1), textAlign: TextAlign.center),
   );
+}
+
+class _PixelWorldMapPainter extends CustomPainter {
+  const _PixelWorldMapPainter();
+
+  static const _map = <String>[
+    '.....####........###..',
+    '....######.......####.',
+    '..#########......####.',
+    '.##########...########',
+    '.#########....########',
+    '..######......#######.',
+    '....####.......#####..',
+    '.....###.......####...',
+    '......##........##....',
+    '.......#..............',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rows = _map.length;
+    final columns = _map.first.length;
+    final cell = (size.width / columns).clamp(1.0, size.height / rows);
+    final pixel = cell * .78;
+    final mapWidth = columns * cell;
+    final mapHeight = rows * cell;
+    final left = (size.width - mapWidth) / 2;
+    final top = (size.height - mapHeight) / 2;
+    final paint = Paint()..color = const Color(0xFF1684D8);
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < columns; x++) {
+        if (_map[y][x] == '#') {
+          canvas.drawRect(
+            Rect.fromLTWH(left + x * cell + (cell - pixel) / 2,
+                top + y * cell + (cell - pixel) / 2, pixel, pixel),
+            paint,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PixelWorldMapPainter oldDelegate) => false;
 }
 
 
