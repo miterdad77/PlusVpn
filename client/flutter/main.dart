@@ -10,6 +10,8 @@ import 'package:yaml/yaml.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sing_box/sing_box.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -859,6 +861,120 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<SingBoxServerConfig> _getServerConfigAt(int index) async {
+    if (_runtimeServerConfigs.length != _configurations.length) {
+      _runtimeServerConfigs = await SingBox.instance.importServerConfigs(_profileContent!);
+    }
+    if (index < 0 || index >= _runtimeServerConfigs.length) {
+      throw const FormatException('Could not resolve the selected server profile.');
+    }
+    return _runtimeServerConfigs[index];
+  }
+
+  String _shareTextForServer(SingBoxServerConfig server) {
+    if (server.link != null && server.link!.isNotEmpty) return server.link!;
+    if (server.outbound != null) {
+      try {
+        return SingBoxShareLink.toLink(server.outbound!);
+      } catch (_) {}
+    }
+    return server.config;
+  }
+
+  Future<void> _showQrCode(String data, String title) async {
+    if (data.length > 2400) {
+      showPlusVpnMessage(tr(
+        'This content is too large for a reliable QR code. Use Share or Export instead.',
+        'محتوا برای QR مطمئن بیش از حد بزرگ است؛ از اشتراک‌گذاری یا خروجی فایل استفاده کنید.',
+      ));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 280,
+          height: 300,
+          child: Column(children: [
+            Expanded(child: QrImageView(
+              data: data,
+              version: QrVersions.auto,
+              size: 260,
+              backgroundColor: Colors.white,
+              errorCorrectionLevel: QrErrorCorrectLevel.M,
+            )),
+            Text(tr('Scan to import this configuration', 'برای واردکردن این کانفیگ اسکن کنید'),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+      ),
+    );
+  }
+
+  Future<void> _shareProfile() async {
+    if (!hasProfile || _profileContent == null) {
+      showPlusVpnMessage(tr('Import a profile before sharing', 'برای اشتراک‌گذاری ابتدا پروفایل وارد کنید'));
+      return;
+    }
+    try {
+      await Share.share(_profileContent!, subject: selectedProfile);
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not open the share sheet: $error', 'بازکردن منوی اشتراک‌گذاری ممکن نشد: $error'));
+    }
+  }
+
+  Future<void> _showProfileQr() async {
+    if (!hasProfile || _profileContent == null) return;
+    await _showQrCode(_profileContent!, selectedProfile);
+  }
+
+  Future<void> _shareConfiguration(int index) async {
+    try {
+      final server = await _getServerConfigAt(index);
+      await Share.share(_shareTextForServer(server), subject: server.name);
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not share this configuration: $error', 'اشتراک‌گذاری این کانفیگ ممکن نشد: $error'));
+    }
+  }
+
+  Future<void> _showConfigurationQr(int index) async {
+    try {
+      final server = await _getServerConfigAt(index);
+      await _showQrCode(_shareTextForServer(server), server.name);
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not create QR code: $error', 'ساخت QR ممکن نشد: $error'));
+    }
+  }
+
+  Future<void> _copyConfigurationLink(int index) async {
+    try {
+      final server = await _getServerConfigAt(index);
+      await Clipboard.setData(ClipboardData(text: _shareTextForServer(server)));
+      if (mounted) showPlusVpnMessage(tr('Configuration copied to clipboard', 'کانفیگ در کلیپ‌بورد کپی شد'));
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not copy configuration: $error', 'کپی کانفیگ ممکن نشد: $error'));
+    }
+  }
+
+  Future<void> _exportConfiguration(int index) async {
+    try {
+      final server = await _getServerConfigAt(index);
+      final text = _shareTextForServer(server);
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: tr('Export configuration', 'خروجی کانفیگ'),
+        fileName: '\${server.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')}.txt',
+        type: FileType.custom,
+        allowedExtensions: ['txt'],
+        bytes: Uint8List.fromList(utf8.encode(text)),
+      );
+      if (path != null && mounted) showPlusVpnMessage(tr('Configuration exported', 'کانفیگ خروجی گرفته شد'));
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not export configuration: $error', 'خروجی کانفیگ ممکن نشد: $error'));
+    }
+  }
+
   Future<void> _handleConfigurationAction(int index, int action) async {
     if (index < 0 || index >= _configurations.length) return;
     setState(() => _selectedConfigurationIndex = index);
@@ -904,17 +1020,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
         showPlusVpnMessage(tr('Per-config editing needs a config-specific parser/editor', 'ویرایش مستقل کانفیگ به ویرایشگر اختصاصی نیاز دارد'));
         return;
       case 0:
+        await _shareConfiguration(index);
+        return;
       case 1:
+        await _showConfigurationQr(index);
+        return;
       case 2:
+        await _copyConfigurationLink(index);
+        return;
       case 5:
+        showPlusVpnMessage(tr('Create a proxy group in the imported profile to group this server.', 'برای گروه‌بندی این سرور، گروه پروکسی را در پروفایل واردشده تعریف کنید.'));
+        return;
       case 6:
-        showPlusVpnMessage(tr('This action needs individual config share/export/group support', 'این عملیات به پشتیبانی مستقل اشتراک‌گذاری، خروجی یا گروه‌بندی نیاز دارد'));
+        await _exportConfiguration(index);
         return;
     }
   }
 
-  void _handleProfileAction(int action) {
+  Future<void> _handleProfileAction(int action) async {
     switch (action) {
+      case 0:
+        await _shareProfile();
+        return;
+      case 1:
+        await _showProfileQr();
+        return;
       case 2:
         _copySubscriptionLink();
         return;
