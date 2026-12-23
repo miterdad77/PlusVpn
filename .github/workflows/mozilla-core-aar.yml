@@ -37,15 +37,18 @@ jobs:
           go-version-file: upstream/core/go.mod
           cache-dependency-path: upstream/core/go.sum
 
-      - name: Set up Android SDK packages required by gomobile
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
-            ndk;27.2.12479018
-          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK packages required by gomobile
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018"
 
       - name: Install gomobile and initialize Android toolchain
         shell: bash
