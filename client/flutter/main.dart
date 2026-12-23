@@ -522,7 +522,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool _isSupportedShareLink(String line) {
     return RegExp(
-      r'^(vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks4|socks5h|socks5|socks|https?|http)://',
+      r'^(vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks4|socks5h|socks5|socks|https?)://',
       caseSensitive: false,
     ).hasMatch(line.trim());
   }
@@ -575,7 +575,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _validateProfile(String content, String format) {
     if (format == 'conf') {
       final hasInterface = RegExp(
-        r'^\s*\[Interface\]\s*
+        r'^\s*\[Interface\]\s*$',
+        multiLine: true,
+      ).hasMatch(content);
+      final hasPeer = RegExp(
+        r'^\s*\[Peer\]\s*$',
+        multiLine: true,
+      ).hasMatch(content);
+      final hasPrivateKey = RegExp(
+        r'^\s*PrivateKey\s*=\s*\S+',
+        multiLine: true,
+      ).hasMatch(content);
+      return hasInterface && hasPeer && hasPrivateKey;
+    }
+    if (format == 'links' || _decodedShareLinkSubscription(content) != null) {
+      return _decodedShareLinkSubscription(content) != null;
+    }
+    try {
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      return decoded is Map || decoded is List;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> _editProfile() async {
     if (!hasProfile || _profileContent == null) {
