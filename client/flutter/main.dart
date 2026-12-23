@@ -927,7 +927,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showDialog<void>(context: context, builder: (ctx) => AlertDialog(
       title: Text(tr(titleEn, titleFa)),
       content: SingleChildScrollView(child: Text(tr(bodyEn, bodyFa))),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
     ));
   }
 
