@@ -45,6 +45,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   StreamSubscription<SingBoxConnectionStats>? _statsSubscription;
   List<SingBoxOutboundGroup> _liveGroups = [];
   SingBoxConnectionStats? _liveStats;
+  final List<double> _uploadHistory = [];
+  final List<double> _downloadHistory = [];
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
   String _clashMode = 'Rule';
@@ -262,7 +264,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // also lets widget tests and preview hosts render the UI without native VPN channels.
     if (SingBox.instance.isInitialized) {
       _statsSubscription = SingBox.instance.watchConnectionStats().listen((stats) {
-        if (mounted) setState(() => _liveStats = stats);
+        if (!mounted) return;
+        setState(() {
+          _liveStats = stats;
+          _uploadHistory.add(stats.uploadSpeed.toDouble());
+          _downloadHistory.add(stats.downloadSpeed.toDouble());
+          if (_uploadHistory.length > 36) _uploadHistory.removeAt(0);
+          if (_downloadHistory.length > 36) _downloadHistory.removeAt(0);
+        });
       }, onError: (Object error) => _recordLog('WARNING', 'Live traffic stats unavailable: $error'));
       _groupsSubscription = SingBox.instance.watchGroups().listen((groups) {
         if (mounted) setState(() => _liveGroups = groups);
@@ -1393,7 +1402,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ]))),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 14),
-        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0))), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0)))]),
+        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0), samples: _uploadHistory)), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0), samples: _downloadHistory))]),
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 14),
@@ -2411,7 +2420,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
   String _formatTrafficTotal(num value) => value >= 1024 * 1024 * 1024 ? '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB' : value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(1)} MB' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB' : '${value.toStringAsFixed(0)} B';
-  Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B'}) => Container(
+  Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B', List<double> samples = const []}) => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2427,6 +2436,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       SizedBox(height: 42, width: double.infinity,
         child: CustomPaint(painter: TrafficSparklinePainter(
           color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB),
+          samples: List<double>.of(samples),
         ))),
     ]),
   );
@@ -2577,25 +2587,47 @@ class CountryFlag extends StatelessWidget {
 
 
 class TrafficSparklinePainter extends CustomPainter {
-  TrafficSparklinePainter({required this.color});
+  TrafficSparklinePainter({required this.color, required this.samples});
   final Color color;
+  final List<double> samples;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Until native tunnel traffic counters are integrated, render a neutral
-    // baseline instead of inventing fluctuating network-speed measurements.
-    final baseline = size.height - 5;
     final line = Paint()
-      ..color = color.withOpacity(.55)
+      ..color = color.withOpacity(.7)
       ..strokeWidth = 2.2
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    final path = Path()
-      ..moveTo(0, baseline)
-      ..lineTo(size.width, baseline);
+    final path = Path();
+    if (samples.length < 2 || samples.every((value) => value <= 0)) {
+      final baseline = size.height - 5;
+      path.moveTo(0, baseline);
+      path.lineTo(size.width, baseline);
+    } else {
+      var maximum = 0.0;
+      for (final value in samples) {
+        if (value > maximum) maximum = value;
+      }
+      final span = (size.height - 8).clamp(1.0, size.height);
+      for (var i = 0; i < samples.length; i++) {
+        final x = samples.length == 1 ? 0.0 : size.width * i / (samples.length - 1);
+        final y = size.height - 4 - (samples[i] / maximum) * span;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+    }
     canvas.drawPath(path, line);
   }
 
   @override
-  bool shouldRepaint(covariant TrafficSparklinePainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant TrafficSparklinePainter oldDelegate) {
+    if (oldDelegate.color != color || oldDelegate.samples.length != samples.length) return true;
+    for (var i = 0; i < samples.length; i++) {
+      if (oldDelegate.samples[i] != samples[i]) return true;
+    }
+    return false;
+  }
 }
