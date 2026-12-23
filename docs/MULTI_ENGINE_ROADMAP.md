@@ -33,5 +33,25 @@ This document tracks protocol recognition separately from working tunnel support
 5. CI builds APK and automated tests pass.
 6. Real-device test with a valid test endpoint before claiming production-ready connectivity.
 
+## VPN Hub product intent and delivery requirements
+
+VPN Hub is the in-app multi-engine launcher/controller, not merely a list of external app links. Its intended scope includes internal engine adapters for WireGuard, sing-box and additional protocol engines, with profile import, protocol-specific configuration validation, engine selection, tunnel lifecycle, status, traffic, and diagnostics managed from the PlusVPN UI.
+
+External products must remain clearly separated from native engines:
+- Mozilla VPN is a separate official app/service with its own account and system VPN tunnel; Android normally permits only one active system VPN service.
+- Firefox browser VPN/proxy features are browser-scoped and must not be presented as a device-wide native VPN engine.
+- Cloudflare WARP requires its own compatible engine/profile and account/credential flow; a website shortcut is not native WARP integration.
+
+## Implementation and test gates (required per protocol)
+
+- Recognition: identify scheme/file/content and reject malformed or ambiguous inputs; include parser fixtures.
+- Configuration: preserve credentials and every protocol-specific transport/security field; validate required fields and safe defaults; test round-trip or normalized output.
+- Routing: registry maps only valid profiles to an adapter whose supported-protocol set explicitly includes that protocol.
+- Runtime: adapter implements permission request, establish/start, status stream, disconnect, reconnect, failure cleanup, and logs; no UI-only fake connected state.
+- Android system VPN: enforce one active tunnel, safely stop the previous adapter before switching, handle revoked permission and process/service restart.
+- Network correctness: validate DNS, IPv4/IPv6 routing, leak behavior, MTU, captive networks, battery/background behavior, and traffic counters where applicable.
+- CI: unit/parser/conversion tests, analyzer, Android APK build, and adapter lifecycle tests (mocked where possible).
+- Device acceptance: connect to a known valid endpoint on real Android hardware, verify traffic routes through tunnel, disconnect/reconnect, and capture sanitized logs. CI build alone is not device connectivity proof.
+
 ## Current implementation stage
 The registry currently recognizes the listed URI protocols and labels WireGuard/SSTP/SoftEther/L2TP as adapter-required. This is classification/architecture work only; it does not add native SSTP, SoftEther, L2TP/IPsec, SSR, Firefox VPN, Mozilla VPN, or WARP connectivity.
