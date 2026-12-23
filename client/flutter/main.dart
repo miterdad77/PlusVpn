@@ -133,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) setState(() => _tunnelRequestInProgress = false);
     }
   }
-  String selectedProfile = tr('No profile selected', 'پروفایلی انتخاب نشده');
+  String selectedProfile = 'No profile selected';
   String? _profileContent;
   String _profileFormat = 'yaml';
   List<Map<String, String>> _configurations = [];
@@ -731,7 +731,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     child: Scaffold(
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
       if (_activeTab == 0) ...[
-      Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() => persian = !persian), child: Text(persian ? 'English' : 'فارسی'))),
+      Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }), child: Text(persian ? 'English' : 'فارسی'))),
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
           const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
@@ -1139,7 +1139,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!hasProfile)
       _emptyState(Icons.folder_open_outlined, tr('No profile imported','پروفایلی وارد نشده'),
         tr('Add a YAML or JSON profile to manage its configurations.', 'برای مدیریت کانفیگ‌ها یک پروفایل YAML یا JSON اضافه کنید.'),
-        action: FilledButton.icon(onPressed: importProfile, icon: const Icon(Icons.add),
+        action: FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.add),
           label: Text(tr('Import profile','وارد کردن پروفایل'))))
     else ...[
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1204,7 +1204,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _toolTile(Icons.tune, tr('Options', 'گزینه‌ها'), tr('Advanced MITM behavior', 'رفتار پیشرفته MITM'), () => _showToolDetails('Options', 'گزینه‌ها', 'Advanced MITM options will be exposed with validation and safe defaults after native support is added.', 'گزینه‌های پیشرفته MITM پس از افزودن پشتیبانی بومی همراه با اعتبارسنجی و مقادیر امن ارائه می‌شوند.')),
     ]),
     _toolsGroup(tr('Settings', 'تنظیمات'), [
-      _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () => setState(() => persian = !persian), trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
+      _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () => setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }), trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
       _toolTile(Icons.palette_outlined, tr('Theme', 'پوسته'), tr('PlusVPN color theme', 'پوسته رنگی PlusVPN'), () => _showToolDetails('Theme', 'پوسته', 'PlusVPN currently uses its approved pale rose background, cream cards and red accent palette. Theme presets and persistence can be added later.', 'فعلاً رنگ‌بندی تأییدشده PlusVPN شامل پس‌زمینه صورتی روشن، کارت کرم و رنگ تأکیدی قرمز است. پوسته‌های دیگر و ذخیره‌سازی در آینده اضافه می‌شوند.')),
       _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore app settings and profiles', 'خروجی و بازیابی تنظیمات و پروفایل‌ها'), () => _showToolDetails('Backup and restore', 'پشتیبان‌گیری و بازیابی', 'A full backup must include profiles, app preferences and groups. Current profile export is available; complete settings backup/restore is not yet implemented.', 'نسخه پشتیبان کامل باید پروفایل‌ها، تنظیمات برنامه و گروه‌ها را شامل شود. خروجی پروفایل فعلی موجود است؛ پشتیبان‌گیری و بازیابی کامل تنظیمات هنوز پیاده‌سازی نشده.')),
       _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Startup, notifications and app behavior', 'شروع برنامه، اعلان‌ها و رفتار عمومی'), () => _showToolDetails('General', 'عمومی', 'General preferences planned: startup behavior, notifications, language, confirmation prompts and diagnostic logging.', 'تنظیمات عمومی شامل رفتار شروع، اعلان‌ها، زبان، تأیید عملیات و گزارش خطا در نظر گرفته شده است.')),
