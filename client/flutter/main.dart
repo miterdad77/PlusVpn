@@ -1932,7 +1932,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..._savedProfiles.map((profile) {
         final content = profile['content'] ?? '';
         final active = content == _profileContent;
-        final busy = _savedProfilePingsInProgress.contains(content) || _pingingAllSavedProfiles;
+        final pingingThisProfile = _savedProfilePingsInProgress.contains(content);
+        final busy = pingingThisProfile || _pingingAllSavedProfiles;
         final configs = _savedProfilePingResults[content] ?? tr('Not tested', 'تست نشده');
         return Container(
           margin: const EdgeInsets.only(top: 7),
@@ -1954,7 +1955,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               tooltip: tr('Ping this profile', 'پینگ این پروفایل'),
               visualDensity: VisualDensity.compact,
               onPressed: busy ? null : () => _pingSavedProfile(profile),
-              icon: busy ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_ping, size: 19, color: Color(0xFF526DDB)),
+              icon: pingingThisProfile ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_ping, size: 19, color: Color(0xFF526DDB)),
             ),
             PopupMenuButton<int>(
               tooltip: tr('Profile actions', 'عملیات پروفایل'),
