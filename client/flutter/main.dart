@@ -748,11 +748,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _copySubscriptionLink() async {
-    final link = _subscriptionLink();
+    final link = _profileFormat == 'links'
+        ? _normalizeShareLinkSubscription(_profileContent ?? '')
+        : _subscriptionLink();
     if (link == null) {
       showPlusVpnMessage(tr(
-        'No subscription URL was found in this profile',
-        'آدرس اشتراکی در این پروفایل پیدا نشد',
+        'No subscription URL or share-link list was found in this profile',
+        'آدرس اشتراک یا فهرست لینک سرورها در این پروفایل پیدا نشد',
       ));
       return;
     }
@@ -1059,20 +1061,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 9:
         _deleteProfile();
         return;
+      case 7:
+        if (_configurations.isEmpty) {
+          showPlusVpnMessage(tr('No proxy is available to test', 'پروکسی‌ای برای آزمایش وجود ندارد'));
+        } else {
+          await _testConfigurationTcpPing(_selectedConfigurationIndex);
+        }
+        return;
+      case 8:
+        if (_configurations.isEmpty) {
+          showPlusVpnMessage(tr('No proxy is available to test', 'پروکسی‌ای برای آزمایش وجود ندارد'));
+        } else {
+          await _testConfigurationProxyPing(_selectedConfigurationIndex);
+        }
+        return;
       default:
-        final labelsFa = [
-          'اشتراک‌گذاری', 'اشتراک‌گذاری از طریق QR', 'کپی لینک اشتراک',
-          'ویرایش', 'تغییر نام', 'انتقال به گروه', 'خروجی به عنوان فایل',
-          'پینگ TCP', 'تأخیر واقعی', 'حذف',
-        ];
-        final labelsEn = [
-          'Share', 'Share via QR', 'Copy subscription link', 'Edit',
-          'Rename', 'Move to group', 'Export as file', 'TCP ping',
-          'Real delay', 'Delete',
-        ];
-        // Remaining actions need subscription metadata, a profile parser,
-        // export/share support or a running proxy engine.
-        showPlusVpnMessage(persian ? labelsFa[action] : labelsEn[action]);
+        showPlusVpnMessage(tr('This action is not available for the current profile', 'این عملیات برای پروفایل فعلی در دسترس نیست'));
     }
   }
 
@@ -1086,8 +1090,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
       _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
       _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-      _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
-      _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+            _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
       _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
       _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
       const PopupMenuItem<int>(
@@ -1706,9 +1709,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
                           _profileMenuItem(1, Icons.qr_code, 'اشتراک با QR', 'Share via QR'),
                           _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
-                          _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
-                          _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-                          _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
                           _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
                           _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
                           _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
@@ -1718,7 +1718,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             padding: EdgeInsets.zero,
                             child: Divider(height: 1, thickness: 1, color: Color(0xFFED1844)),
                           ),
-                          _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
                         ],
                       ),
                     ]),
