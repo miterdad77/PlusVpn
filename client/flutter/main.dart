@@ -67,6 +67,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final preferences = await SharedPreferences.getInstance();
       final savedLanguage = preferences.getBool(_languageKey);
+      // Restore Android split-tunneling rules independently from profile data.
+      try {
+        final savedApps = preferences.getStringList(_appRoutingPackagesKey);
+        if (Platform.isAndroid && savedApps != null) {
+          final installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps') ?? [];
+          final allPackages = installed.map((a) => a['packageName'] as String).toSet();
+          final chosen = allPackages.intersection(savedApps.toSet());
+          final bypass = preferences.getBool(_appRoutingModeKey) ?? false;
+          final routed = bypass ? allPackages.difference(chosen).toList() : chosen.toList();
+          if (routed.isNotEmpty) await SingBox.instance.setProxyApps(routed);
+        }
+      } catch (routingError) {
+        _recordLog('WARN', 'Could not restore Android app routing: $routingError');
+      }
       final metadataText = preferences.getString(_profileMetaKey);
       final bundleText = await _secureStore.read(key: _profilesSecretKey);
       final legacyContent = await _secureStore.read(key: _profileSecretKey);
