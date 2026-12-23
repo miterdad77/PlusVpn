@@ -1276,20 +1276,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
   Widget nav(IconData icon, String label, int index) {
     final active = _activeTab == index;
-    return Expanded(child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => setState(() => _activeTab = index),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 20, color: active ? const Color(0xFF526DDB) : Colors.blueGrey),
-          const SizedBox(height: 2),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey,
-              fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
-        ]),
+    const accent = Color(0xFF526DDB);
+    const indicator = Color(0xFFE9ECFF);
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => setState(() => _activeTab = index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeInOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: active ? indicator : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(scale: Tween<double>(begin: .88, end: 1).animate(animation), child: child),
+                ),
+                child: Icon(icon, key: ValueKey(active), size: 19,
+                  color: active ? accent : Colors.blueGrey),
+              ),
+              const SizedBox(height: 2),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: active ? accent : Colors.blueGrey,
+                  fontSize: 9.5, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+            ]),
+          ),
+        ),
       ),
-    ));
+    );
   }
 }
 
