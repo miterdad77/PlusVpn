@@ -582,7 +582,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget profileMenu() => PopupMenuButton<int>(
     tooltip: tr('Profile actions', 'عملیات پروفایل'),
-    constraints: const BoxConstraints(minWidth: 0, maxWidth: 224),
+    constraints: const BoxConstraints(minWidth: 0, maxWidth: 230),
     onSelected: _handleProfileAction,
     itemBuilder: (context) => [
       _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
@@ -607,32 +607,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   PopupMenuItem<int> _profileMenuItem(
     int value, IconData icon, String fa, String en, {bool destructive = false}
-  ) => PopupMenuItem<int>(
-    value: value,
-    height: 56,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    child: SizedBox(
-      width: 164,
-      child: Row(
-        textDirection: TextDirection.rtl,
-        children: [
-        Icon(icon, size: 18, color: destructive ? const Color(0xFFED1844) : null),
-        const SizedBox(width: 8),
-        Expanded(child: Text(
-          tr(en, fa),
-          maxLines: 2,
-          softWrap: true,
-          overflow: TextOverflow.visible,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.15,
-            color: destructive ? const Color(0xFFED1844) : null,
-            fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
-          ),
-        )),
-      ]),
-    ),
-  );
+  ) {
+    // Keep ordinary actions compact on one line; only the subscription-link
+    // action gets extra height when its localized label needs a second line.
+    final label = tr(en, fa);
+    final wraps = value == 2;
+    return PopupMenuItem<int>(
+      value: value,
+      height: wraps ? 48 : 38,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 0),
+      child: SizedBox(
+        width: 190,
+        child: Row(
+          textDirection: TextDirection.rtl,
+          children: [
+            Icon(icon, size: 18, color: destructive ? const Color(0xFFED1844) : null),
+            const SizedBox(width: 7),
+            Expanded(child: Text(
+              label,
+              maxLines: wraps ? 2 : 1,
+              softWrap: wraps,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.08,
+                color: destructive ? const Color(0xFFED1844) : null,
+                fontWeight: destructive ? FontWeight.w600 : FontWeight.normal,
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _importProfileContent(String content, String format, String name) async {
     if (!_validateProfile(content, format)) {
