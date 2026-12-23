@@ -290,7 +290,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           setState(() {
             connected = next;
             _tunnelStateKnown = true;
-            if (!next) _activeConfigurationIndex = -1;
+            if (!next) {
+              _activeConfigurationIndex = -1;
+            } else if (_activeConfigurationIndex < 0 && _selectedConfigurationIndex < _configurations.length) {
+              _activeConfigurationIndex = _selectedConfigurationIndex;
+            }
           });
           if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'sing-box VPN connected' : 'sing-box VPN disconnected');
         },
@@ -466,6 +470,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _refreshConfigurations(String content, String format) {
+    _activeConfigurationIndex = -1;
     final links = _normalizeShareLinkSubscription(content);
     if (links != null) {
       _configurations = links.split('\n').map((line) {
@@ -1396,20 +1401,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const Spacer(),
           Text(tr('IP unavailable', 'آی‌پی در دسترس نیست'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.blueGrey)),
         ])),
-        Positioned(left: 105, top: 105, child: Opacity(
+        Positioned(left: 105, top: 88, child: Opacity(
           opacity: .43,
           child: CountryFlag(emoji: _flagEmoji(_selectedCountryCode), width: 190, height: 72),
         )),
-        Positioned(left: 30, top: 112, child: IgnorePointer(child: AnimatedOpacity(
+        Positioned(left: 30, top: 96, child: IgnorePointer(child: AnimatedOpacity(
           opacity: connected ? 1 : 0,
           duration: const Duration(milliseconds: 600),
           curve: Curves.easeInOut,
           child: const PlusVpnMark(size: 70),
         ))),
-        Positioned(left: 30, top: 195, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Positioned(left: 30, top: 166, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Run time','زمان اجرا')), Text(_formatSessionDuration(_liveStats?.duration), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
         ])),
-        Positioned(right: 20, top: 64, child: Column(children: [
+        Positioned(right: 20, top: 52, child: Column(children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
@@ -1461,8 +1466,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           profileMenu(),
         ]),
         Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
-        TextButton.icon(onPressed: importProfile, icon: const Icon(Icons.file_open), label: Text(tr('Import profile','وارد کردن پروفایل'))),
-        const SizedBox(height: 12),
+        TextButton.icon(
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          onPressed: importProfile, icon: const Icon(Icons.file_open, size: 18), label: Text(tr('Import profile','وارد کردن پروفایل'))),
+        const SizedBox(height: 6),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count((hasProfile && _profileContent != null ? _extractProxyGroups(_profileContent!, _profileFormat).length : 0).toString(), tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count(_profileRuleCount().toString(), tr('Rules','قوانین'))]),
       ])),
       if (_configurations.isNotEmpty) ...[
