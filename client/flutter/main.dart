@@ -23,15 +23,70 @@ Future<void> main() async {
   runApp(const PlusVpnApp());
 }
 
-class PlusVpnApp extends StatelessWidget {
+final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('cold');
+final ValueNotifier<ThemeMode> appThemeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
+
+ColorScheme _appColorScheme(Brightness brightness, String palette) {
+  final seed = switch (palette) {
+    'warm' => const Color(0xFFE45B43),
+    'mixed' => const Color(0xFF7558C8),
+    _ => const Color(0xFF2768D8),
+  };
+  final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+  return switch (palette) {
+    'warm' => base.copyWith(secondary: const Color(0xFFFF9A45), tertiary: const Color(0xFFB83B52)),
+    'mixed' => base.copyWith(secondary: const Color(0xFFE17B63), tertiary: const Color(0xFF287D9B)),
+    _ => base.copyWith(secondary: const Color(0xFF20A6A6), tertiary: const Color(0xFF7257C8)),
+  };
+}
+
+ThemeData _appTheme(Brightness brightness, String palette) {
+  final scheme = _appColorScheme(brightness, palette);
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    brightness: brightness,
+  );
+}
+
+class PlusVpnApp extends StatefulWidget {
   const PlusVpnApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'PlusVPN', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF526DDB)), scaffoldBackgroundColor: const Color(0xFFF3F5FF)),
-    supportedLocales: const [Locale('en'), Locale('fa')],
-    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-    home: const DashboardScreen(),
+  State<PlusVpnApp> createState() => _PlusVpnAppState();
+}
+
+class _PlusVpnAppState extends State<PlusVpnApp> {
+  @override
+  void initState() {
+    super.initState();
+    _restoreAppearance();
+  }
+
+  Future<void> _restoreAppearance() async {
+    final prefs = await SharedPreferences.getInstance();
+    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'cold';
+    final mode = prefs.getString('plusvpn.appearance.mode') ?? 'system';
+    appThemeModeNotifier.value = switch (mode) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([appPaletteNotifier, appThemeModeNotifier]),
+    builder: (context, _) => MaterialApp(
+      title: 'PlusVPN',
+      debugShowCheckedModeBanner: false,
+      theme: _appTheme(Brightness.light, appPaletteNotifier.value),
+      darkTheme: _appTheme(Brightness.dark, appPaletteNotifier.value),
+      themeMode: appThemeModeNotifier.value,
+      supportedLocales: const [Locale('en'), Locale('fa')],
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      home: const DashboardScreen(),
+    ),
   );
 }
 
@@ -2382,6 +2437,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     _toolsGroup(tr('Settings', 'تنظیمات'), [
       _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
             _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore profiles, language and routing rules', 'خروجی و بازیابی پروفایل‌ها، زبان و قوانین مسیریابی'), _showBackupRestoreDialog),
+      _toolTile(Icons.palette_outlined, tr('Color palette', 'ترکیب رنگ'), tr('Cold, warm or mixed colors', 'رنگ‌های سرد، گرم یا ترکیبی'), _showAppearanceSettingsDialog, trailing: Text(_paletteLabel(), style: const TextStyle(fontWeight: FontWeight.w700))),
+      _toolTile(Icons.dark_mode_outlined, tr('Appearance mode', 'حالت نمایش'), tr('Light, dark or follow system', 'روشن، تاریک یا مطابق سیستم'), _showAppearanceSettingsDialog, trailing: Text(_themeModeLabel(), style: const TextStyle(fontWeight: FontWeight.w700))),
       _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Notification permission and system VPN preferences', 'مجوز اعلان و تنظیمات سیستمی VPN'), _showGeneralSettingsDialog),
             _toolTile(Icons.developer_mode, tr('Developer mode', 'حالت توسعه‌دهنده'), tr('Core version, platform details and generated config status', 'نسخه هسته، اطلاعات پلتفرم و وضعیت پیکربندی'), _showDeveloperInfoDialog),
     ]),
@@ -2390,6 +2447,101 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       _toolTile(Icons.info_outline, tr('About', 'درباره'), tr('Version and project status', 'نسخه و وضعیت پروژه'), () => _showToolDetails('About PlusVPN', 'درباره PlusVPN', 'PlusVPN Flutter client using the sing-box engine for VPN connectivity, routing, proxy groups, traffic statistics and diagnostics.', 'کلاینت Flutter پروژه PlusVPN با موتور sing-box برای اتصال VPN، مسیریابی، گروه‌های پروکسی، آمار ترافیک و عیب‌یابی.')),
     ]),
   ]);
+
+  String _paletteLabel() {
+    final value = appPaletteNotifier.value;
+    return value == 'warm' ? tr('Warm', 'گرم') : value == 'mixed' ? tr('Mixed', 'ترکیبی') : tr('Cold', 'سرد');
+  }
+
+  String _themeModeLabel() => switch (appThemeModeNotifier.value) {
+    ThemeMode.light => tr('Light', 'روشن'),
+    ThemeMode.dark => tr('Dark', 'تاریک'),
+    _ => tr('System', 'سیستم'),
+  };
+
+  Future<void> _showAppearanceSettingsDialog() async {
+    var palette = appPaletteNotifier.value;
+    var mode = appThemeModeNotifier.value;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr('Appearance', 'ظاهر برنامه')),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Color combination', 'ترکیب رنگ'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'cold',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Cold — blue, teal, violet', 'سرد — آبی، فیروزه‌ای، بنفش')),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'warm',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Warm — red, orange, amber', 'گرم — قرمز، نارنجی، کهربایی')),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'mixed',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Mixed — cool and warm', 'ترکیبی — سرد و گرم')),
+                ),
+                const Divider(height: 24),
+                Text(tr('Display mode', 'حالت نمایش'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.light,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('Light / Day', 'روشن / روز')),
+                ),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.dark,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('Dark / Night', 'تاریک / شب')),
+                ),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.system,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('Follow system settings', 'مطابق تنظیمات سیستم')),
+                ),
+              ],
+            )),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
+            FilledButton(
+              onPressed: () async {
+                appPaletteNotifier.value = palette;
+                appThemeModeNotifier.value = mode;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('plusvpn.appearance.palette', palette);
+                await prefs.setString('plusvpn.appearance.mode', mode == ThemeMode.light ? 'light' : mode == ThemeMode.dark ? 'dark' : 'system');
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) setState(() {});
+              },
+              child: Text(tr('Apply', 'اعمال')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _toolsGroup(String title, List<Widget> items) => Padding(
     padding: const EdgeInsets.only(bottom: 18),
