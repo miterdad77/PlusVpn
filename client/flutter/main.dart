@@ -56,6 +56,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const String _profileSecretKey = 'plusvpn.profile.content.v1';
   static const String _profilesSecretKey = 'plusvpn.profiles.bundle.v1';
   final List<Map<String, String>> _savedProfiles = [];
+  final Map<String, String> _savedProfilePingResults = {};
+  final Set<String> _savedProfilePingsInProgress = {};
+  bool _pingingAllSavedProfiles = false;
   static const String _profileMetaKey = 'plusvpn.profile.metadata.v1';
   static const String _languageKey = 'plusvpn.language.persian';
 
@@ -1823,16 +1826,130 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ])),
   ]);
 
+  String _savedProfileFlag(Map<String, String> profile) {
+    final content = profile['content'] ?? '';
+    final format = profile['format'] ?? 'yaml';
+    try {
+      if (format == 'conf' || format == 'links') return '🌐';
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      final configs = _extractConfigurations(decoded);
+      if (configs.isNotEmpty) return _flagEmoji(configs.first['country']);
+    } catch (_) {}
+    return '🌐';
+  }
+
+  Future<void> _pingSavedProfile(Map<String, String> profile) async {
+    final content = profile['content'];
+    if (content == null || content.isEmpty || _savedProfilePingsInProgress.contains(content)) return;
+    setState(() { _savedProfilePingsInProgress.add(content); _savedProfilePingResults[content] = tr('Testing…', 'در حال تست…'); });
+    try {
+      final servers = await SingBox.instance.importServerConfigs(content);
+      if (servers.isEmpty) throw const FormatException('No supported proxy servers found.');
+      var completed = 0;
+      var online = 0;
+      int? bestPing;
+      await for (final result in SingBox.instance.pingServers(servers, concurrency: 4, timeout: const Duration(seconds: 8))) {
+        completed++;
+        if (result.success) {
+          online++;
+          if (bestPing == null || result.ping < bestPing) bestPing = result.ping;
+        }
+        if (mounted) setState(() => _savedProfilePingResults[content] = bestPing == null
+            ? '${online}/${completed} ${tr('online', 'متصل')}'
+            : '${bestPing} ms · ${online}/${completed}');
+      }
+      if (mounted) setState(() => _savedProfilePingResults[content] = online == 0
+          ? tr('Failed', 'ناموفق') + ' · 0/${servers.length}'
+          : '${bestPing} ms · ${online}/${servers.length}');
+    } catch (error) {
+      if (mounted) setState(() => _savedProfilePingResults[content] = tr('Ping failed', 'پینگ ناموفق'));
+      _recordLog('WARNING', 'Saved profile ping failed: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _savedProfilePingsInProgress.remove(content));
+    }
+  }
+
+  Future<void> _pingAllSavedProfiles() async {
+    if (_pingingAllSavedProfiles || _savedProfiles.isEmpty) return;
+    setState(() => _pingingAllSavedProfiles = true);
+    try {
+      for (final profile in List<Map<String, String>>.from(_savedProfiles)) {
+        if (!mounted) return;
+        await _pingSavedProfile(profile);
+      }
+      if (mounted) showPlusVpnMessage(tr('Ping completed for all saved profiles', 'پینگ همه پروفایل‌ها انجام شد'));
+    } finally {
+      if (mounted) setState(() => _pingingAllSavedProfiles = false);
+    }
+  }
+
+  Widget _savedProfilesPanel() => panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Expanded(child: heading(Icons.folder_copy_outlined, tr('All saved profiles', 'همه پروفایل‌های ذخیره‌شده'))),
+      OutlinedButton.icon(
+        onPressed: _savedProfiles.isEmpty || _pingingAllSavedProfiles ? null : _pingAllSavedProfiles,
+        icon: _pingingAllSavedProfiles ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_ping, size: 17),
+        label: Text(tr('Ping all', 'پینگ همه')),
+      ),
+    ]),
+    const SizedBox(height: 8),
+    if (_savedProfiles.isEmpty)
+      Text(tr('No manually saved profiles yet', 'هنوز پروفایل دستی ذخیره نشده است'), style: const TextStyle(color: Colors.blueGrey, fontSize: 12))
+    else
+      ..._savedProfiles.map((profile) {
+        final content = profile['content'] ?? '';
+        final active = content == _profileContent;
+        final busy = _savedProfilePingsInProgress.contains(content) || _pingingAllSavedProfiles;
+        final configs = _savedProfilePingResults[content] ?? tr('Not tested', 'تست نشده');
+        return Container(
+          margin: const EdgeInsets.only(top: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+          decoration: BoxDecoration(color: active ? const Color(0xFFF0F3FF) : const Color(0xFFF7F8FB), borderRadius: BorderRadius.circular(13), border: Border.all(color: active ? const Color(0xFF526DDB) : const Color(0xFFE7EAF0))),
+          child: Row(children: [
+            CountryFlag(emoji: _savedProfileFlag(profile), width: 35, height: 24),
+            const SizedBox(width: 9),
+            Expanded(child: InkWell(
+              onTap: active || connected ? null : () => _switchSavedProfile(profile),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(profile['name'] ?? tr('Saved profile', 'پروفایل ذخیره‌شده'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(configs, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+              ]),
+            )),
+            if (active) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.check_circle, color: Color(0xFF16A765), size: 17)),
+            IconButton(
+              tooltip: tr('Ping this profile', 'پینگ این پروفایل'),
+              visualDensity: VisualDensity.compact,
+              onPressed: busy ? null : () => _pingSavedProfile(profile),
+              icon: busy ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.network_ping, size: 19, color: Color(0xFF526DDB)),
+            ),
+            PopupMenuButton<int>(
+              tooltip: tr('Profile actions', 'عملیات پروفایل'),
+              onSelected: (action) {
+                if (action == 0 && !active) _switchSavedProfile(profile);
+                if (action == 1) _deleteSavedProfile(profile);
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<int>(value: 0, enabled: !active && !connected, child: Text(tr('Select profile', 'انتخاب پروفایل'))),
+                PopupMenuItem<int>(value: 1, enabled: !active, child: Text(tr('Delete profile', 'حذف پروفایل'), style: const TextStyle(color: Color(0xFFED1844)))),
+              ],
+              icon: const Icon(Icons.more_vert, size: 21),
+            ),
+          ]),
+        );
+      }),
+  ]));
+
   Widget _profilesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Row(children: [
       Expanded(child: Text('${_savedProfiles.length} ${tr('saved profiles', 'پروفایل ذخیره‌شده')}', style: const TextStyle(color: Colors.blueGrey))),
-      TextButton.icon(onPressed: _showSavedProfiles, icon: const Icon(Icons.swap_horiz), label: Text(tr('Saved profiles', 'پروفایل‌ها'))),
-      const SizedBox(width: 4),
       FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.add, size: 18), label: Text(tr('Add', 'افزودن'))),
     ]),
     const SizedBox(height: 8),
     _sectionHeader(Icons.description_outlined, tr('Profiles', 'پروفایل‌ها'),
       tr('Manage imported connection profiles', 'مدیریت پروفایل‌های اتصال واردشده')),
+    const SizedBox(height: 12),
+    _savedProfilesPanel(),
     const SizedBox(height: 18),
     if (!hasProfile)
       _emptyState(Icons.folder_open_outlined, tr('No profile imported','پروفایلی وارد نشده'),
