@@ -305,7 +305,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       } else {
         final servers = await SingBox.instance.importServerConfigs(_profileContent!);
         if (servers.isEmpty) throw const FormatException('No supported servers found in the profile.');
-        await SingBox.instance.connectToServers(servers);
+        _runtimeServerConfigs = servers;
+        final selectedId = _selectedConfigurationIndex >= 0 && _selectedConfigurationIndex < servers.length
+            ? servers[_selectedConfigurationIndex].id
+            : null;
+        await SingBox.instance.connectToServers(servers, selectedId: selectedId);
       }
     } on SingBoxException catch (error) {
       _recordLog('ERROR', 'sing-box operation failed: ${error.message}');
@@ -321,6 +325,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String? _profileContent;
   String _profileFormat = 'yaml';
   List<Map<String, String>> _configurations = [];
+  List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
   String _proxySearch = '';
   String _mozillaCountry = 'DE';
@@ -402,6 +407,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _refreshConfigurations(String content, String format) {
+    final links = _normalizeShareLinkSubscription(content);
+    if (links != null) {
+      _configurations = links.split('\n').map((line) {
+        final uri = Uri.tryParse(line);
+        var name = uri?.fragment.isNotEmpty == true
+            ? Uri.decodeComponent(uri!.fragment)
+            : '\${uri?.scheme.toUpperCase() ?? 'Proxy'} \${uri?.host ?? ''}'.trim();
+        var host = uri?.host ?? '';
+        var port = uri?.hasPort == true ? uri!.port.toString() : '';
+        if ((uri?.scheme.toLowerCase() == 'vmess') && host.isEmpty) {
+          try {
+            final encoded = uri!.path.replaceAll('/', '');
+            final normalized = encoded.replaceAll('-', '+').replaceAll('_', '/');
+            final padded = normalized.padRight((normalized.length + 3) ~/ 4 * 4, '=');
+            final decoded = jsonDecode(utf8.decode(base64.decode(padded)));
+            if (decoded is Map) {
+              host = (decoded['add'] ?? '').toString();
+              port = (decoded['port'] ?? '').toString();
+              name = (decoded['ps'] ?? name).toString();
+            }
+          } catch (_) {}
+        }
+        return {
+          'name': name.isEmpty ? 'Proxy server' : name,
+          if (host.isNotEmpty) 'host': host,
+          if (port.isNotEmpty) 'port': port,
+          'ping': '— ms',
+        };
+      }).toList();
+      _selectedConfigurationIndex = 0;
+      return;
+    }
     if (format == 'conf') {
       final endpoint = RegExp(
         r'^\s*Endpoint\s*=\s*(.+?)\s*$',
@@ -499,7 +536,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
     controller.dispose();
   }
 
+  bool _isSupportedShareLink(String line) => RegExp(
+    r'^(vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks4|socks5h|socks5|socks|https?)://',
+    caseSensitive: false,
+  ).hasMatch(line.trim());
+
+  String? _normalizeShareLinkSubscription(String content) {
+    List<String> cleanLines(String value) => value
+        .split(RegExp(r'[\r\n]+'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty &&
+            !line.startsWith('#') &&
+            !line.toLowerCase().startsWith('subscription-userinfo:'))
+        .toList();
+
+    bool isLinkList(String value) {
+      final lines = cleanLines(value);
+      return lines.isNotEmpty && lines.every(_isSupportedShareLink);
+    }
+
+    String? decode(String value) {
+      try {
+        final compact = value.replaceAll(RegExp(r'\s+'), '');
+        final normalized = compact.replaceAll('-', '+').replaceAll('_', '/');
+        final padded = normalized.padRight((normalized.length + 3) ~/ 4 * 4, '=');
+        return utf8.decode(base64.decode(padded), allowMalformed: false).trim();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final trimmed = content.trim();
+    if (isLinkList(trimmed)) return cleanLines(trimmed).join('\n');
+
+    final decoded = decode(trimmed);
+    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('\n');
+
+    final decodedLines = <String>[];
+    for (final line in cleanLines(trimmed)) {
+      if (_isSupportedShareLink(line)) {
+        decodedLines.add(line);
+        continue;
+      }
+      final decodedLine = decode(line);
+      if (decodedLine == null || !_isSupportedShareLink(decodedLine)) return null;
+      decodedLines.add(decodedLine);
+    }
+    return decodedLines.isEmpty ? null : decodedLines.join('\n');
+  }
+
+  String _detectProfileFormat(String content, {String? extension}) {
+    final trimmed = content.trimLeft();
+    if (trimmed.startsWith('[Interface]')) return 'conf';
+    if (_normalizeShareLinkSubscription(content) != null) return 'links';
+    if (extension?.toLowerCase() == 'json' || trimmed.startsWith('{') || trimmed.startsWith('[')) return 'json';
+    if (extension?.toLowerCase() == 'txt') return 'links';
+    return 'yaml';
+  }
+
   bool _validateProfile(String content, String format) {
+    if (format == 'links' || _normalizeShareLinkSubscription(content) != null) {
+      return _normalizeShareLinkSubscription(content) != null;
+    }
     if (format == 'conf') {
       final hasInterface = RegExp(
         r'^\s*\[Interface\]\s*$',
@@ -654,7 +752,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final extension = _profileFormat == 'json'
         ? 'json'
-        : _profileFormat == 'conf' ? 'conf' : 'yaml';
+        : _profileFormat == 'conf' ? 'conf' : _profileFormat == 'links' ? 'txt' : 'yaml';
     var fileName = selectedProfile.trim();
     if (fileName.isEmpty || !hasProfile) {
       fileName = 'plusvpn-profile.$extension';
@@ -678,32 +776,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _testConfigurationTcpPing(int index) async {
-    if (index < 0 || index >= _configurations.length) return;
+  Future<void> _testConfigurationPing(int index, {required bool tcp}) async {
+    if (index < 0 || index >= _configurations.length || !hasProfile || _profileContent == null) return;
     final config = _configurations[index];
-    final host = config['host'];
-    final port = int.tryParse(config['port'] ?? '');
-    if (host == null || port == null || port < 1 || port > 65535) {
-      showPlusVpnMessage(tr('No server/port found in this config for a TCP endpoint test', 'آدرس سرور یا پورت معتبر در این کانفیگ برای تست TCP پیدا نشد'));
-      return;
-    }
-    if (mounted) setState(() => config['ping'] = tr('Testing…', 'در حال تست…'));
-    final stopwatch = Stopwatch()..start();
+    setState(() => config['ping'] = tr('Testing…', 'در حال تست…'));
     try {
-      final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 4));
-      stopwatch.stop();
-      socket.destroy();
+      if (_runtimeServerConfigs.length != _configurations.length) {
+        _runtimeServerConfigs = await SingBox.instance.importServerConfigs(_profileContent!);
+      }
+      if (index >= _runtimeServerConfigs.length) {
+        throw const FormatException('The selected proxy could not be resolved by sing-box.');
+      }
+      final result = await SingBox.instance.ping(
+        _runtimeServerConfigs[index],
+        method: tcp ? SingBoxPingMethod.tcp : SingBoxPingMethod.proxyHead,
+        timeout: const Duration(seconds: 12),
+      );
       if (!mounted) return;
-      setState(() => config['ping'] = '${stopwatch.elapsedMilliseconds} ms');
-      showPlusVpnMessage(tr('TCP endpoint responded in ${stopwatch.elapsedMilliseconds} ms', 'پاسخ TCP مقصد در ${stopwatch.elapsedMilliseconds} میلی‌ثانیه دریافت شد'));
-    } on SocketException catch (_) {
+      if (result.success) {
+        setState(() => config['ping'] = '\${result.ping} ms');
+        showPlusVpnMessage(tr(
+          '\${tcp ? 'TCP' : 'Proxy'} ping: \${result.ping} ms',
+          'پینگ \${tcp ? 'TCP' : 'پروکسی'}: \${result.ping} میلی‌ثانیه',
+        ));
+      } else {
+        setState(() => config['ping'] = tr('Failed', 'ناموفق'));
+        showPlusVpnMessage(result.errorMessage ?? tr('Ping test failed', 'تست پینگ ناموفق بود'));
+      }
+    } catch (error) {
       if (!mounted) return;
       setState(() => config['ping'] = tr('Failed', 'ناموفق'));
-      showPlusVpnMessage(tr('TCP connection failed for this endpoint', 'اتصال TCP به این مقصد ناموفق بود'));
-    } on TimeoutException {
-      if (!mounted) return;
-      setState(() => config['ping'] = tr('Timeout', 'پایان مهلت'));
-      showPlusVpnMessage(tr('TCP test timed out after 4 seconds', 'تست TCP پس از ۴ ثانیه به پایان مهلت رسید'));
+      showPlusVpnMessage(tr('Ping test failed: $error', 'تست پینگ ناموفق بود: $error'));
+    }
+  }
+
+  Future<void> _testConfigurationTcpPing(int index) =>
+      _testConfigurationPing(index, tcp: true);
+
+  Future<void> _testConfigurationProxyPing(int index) =>
+      _testConfigurationPing(index, tcp: false);
+
+  Future<void> _selectConfiguration(int index) async {
+    if (index < 0 || index >= _configurations.length) return;
+    setState(() => _selectedConfigurationIndex = index);
+    if (!connected) return;
+    try {
+      if (_runtimeServerConfigs.length != _configurations.length) {
+        _runtimeServerConfigs = await SingBox.instance.importServerConfigs(_profileContent!);
+      }
+      if (index >= _runtimeServerConfigs.length) {
+        throw const FormatException('Selected server is not available in the active profile.');
+      }
+      final server = _runtimeServerConfigs[index];
+      final group = _liveGroups.where((candidate) =>
+          candidate.items.any((item) => item.tag == server.name)).firstOrNull;
+      if (group == null) {
+        throw StateError('The selected server is not present in the active sing-box selector group.');
+      }
+      await SingBox.instance.selectOutbound(group.tag, server.name);
+      await SingBox.instance.setActiveServerConfig(server.id);
+      _recordLog('INFO', 'Selected proxy server \${server.name}');
+      if (mounted) showPlusVpnMessage(tr('Server switched: \${server.name}', 'سرور تغییر کرد: \${server.name}'));
+    } catch (error) {
+      _recordLog('ERROR', 'Server selection failed: $error');
+      if (mounted) showPlusVpnMessage(tr('Could not switch server: $error', 'تغییر سرور ممکن نشد: $error'));
     }
   }
 
@@ -743,10 +879,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
         return;
       case 7:
-        showPlusVpnMessage(tr('TCP ping for this config requires the native proxy engine', 'پینگ TCP این کانفیگ به موتور بومی پروکسی نیاز دارد'));
+        await _testConfigurationTcpPing(index);
         return;
       case 8:
-        showPlusVpnMessage(tr('Real delay for this config requires an active native tunnel', 'تأخیر واقعی این کانفیگ به تونل بومی فعال نیاز دارد'));
+        await _testConfigurationProxyPing(index);
         return;
       case 3:
         showPlusVpnMessage(tr('Per-config editing needs a config-specific parser/editor', 'ویرایش مستقل کانفیگ به ویرایشگر اختصاصی نیاز دارد'));
@@ -887,7 +1023,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           TextField(controller: nameController,
             decoration: InputDecoration(labelText: tr('Profile name (optional)', 'نام پروفایل (اختیاری)'))),
           const SizedBox(height: 8),
-          Text(tr('Supports direct YAML, JSON or WireGuard .conf text URLs. Proxy-link subscriptions such as VLESS/VMess need a compatible proxy engine.', 'لینک مستقیم متن YAML، JSON یا WireGuard conf پشتیبانی می‌شود. اشتراک‌های لینک پروکسی مثل VLESS/VMess به موتور سازگار نیاز دارند.'),
+          Text(tr('Supports YAML, JSON, WireGuard .conf and sing-box proxy-link subscriptions.', 'لینک مستقیم متن YAML، JSON یا WireGuard conf پشتیبانی می‌شود. اشتراک‌های لینک پروکسی مثل VLESS/VMess به موتور سازگار نیاز دارند.'),
             style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
         ])),
         actions: [
@@ -921,8 +1057,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return all;
       }).timeout(const Duration(seconds: 30));
       var content = utf8.decode(bytes, allowMalformed: false).trim();
-      var format = uri.path.toLowerCase().endsWith('.json') ? 'json'
-          : uri.path.toLowerCase().endsWith('.conf') ? 'conf' : 'yaml';
+      var format = _detectProfileFormat(content, extension: uri.pathSegments.isEmpty
+          ? null : uri.pathSegments.last.split('.').last);
       if (!_validateProfile(content, format)) {
         try {
           final decodedBytes = base64.decode(content.replaceAll(RegExp(r'\s+'), ''));
@@ -953,7 +1089,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['yaml', 'yml', 'json', 'conf'],
+      allowedExtensions: ['yaml', 'yml', 'json', 'conf', 'txt'],
       withData: true,
     );
     if (result == null || result.files.isEmpty) return;
@@ -964,7 +1100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     final extension = (file.extension ?? '').toLowerCase();
-    final format = extension == 'json' ? 'json' : extension == 'conf' ? 'conf' : 'yaml';
+    final format = _detectProfileFormat(utf8.decode(bytes, allowMalformed: true), extension: extension);
     try {
       await _importProfileContent(utf8.decode(bytes), format, file.name);
     } catch (_) {
@@ -979,7 +1115,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (mounted) showPlusVpnMessage(tr('Clipboard is empty', 'محتوای کلیپ‌بورد خالی است'));
       return;
     }
-    final format = content.startsWith('[Interface]') ? 'conf' : content.trimLeft().startsWith('{') ? 'json' : 'yaml';
+    final format = _detectProfileFormat(content);
     await _importProfileContent(content, format, tr('Clipboard profile', 'پروفایل کلیپ‌بورد'));
   }
 
@@ -1003,7 +1139,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     controller.dispose();
     if (content == null || content.trim().isEmpty) return;
     final text = content.trim();
-    final format = text.startsWith('[Interface]') ? 'conf' : text.startsWith('{') ? 'json' : 'yaml';
+    final format = _detectProfileFormat(text);
     await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
   }
 
@@ -1150,7 +1286,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             if (i != _selectedConfigurationIndex)
               InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => setState(() => _selectedConfigurationIndex = i),
+                onTap: () => _selectConfiguration(i),
                 child: Container(
                   margin: const EdgeInsets.symmetric(vertical: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -1436,8 +1572,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     panel(Row(children: [
       const Icon(Icons.info_outline, color: Colors.blueGrey),
       const SizedBox(width: 10),
-      Expanded(child: Text(tr('Selecting an item changes the dashboard flag. Tunnel routing is not connected to this selector yet.',
-        'انتخاب هر مورد پرچم داشبورد را تغییر می‌دهد؛ انتخاب مسیر هنوز به موتور تونل متصل نیست.'),
+      Expanded(child: Text(tr('Select a proxy before connecting, or switch servers instantly while the tunnel is running.',
+        'پیش از اتصال سرور را انتخاب کنید؛ هنگام فعال‌بودن تونل نیز می‌توانید فوراً سرور را تغییر دهید.'),
         style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
     ])),
   ]);
