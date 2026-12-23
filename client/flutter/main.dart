@@ -1956,7 +1956,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
                 List<String> splitValues(String value) => value
-                    .split(RegExp(r'[;,\\n]+'))
+                    .split(RegExp(r'[;,\r\n]+'))
                     .map((item) => item.trim())
                     .where((item) => item.isNotEmpty)
                     .toSet()
