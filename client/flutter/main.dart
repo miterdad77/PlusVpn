@@ -1208,7 +1208,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Different content always gets its own record, even when filenames or
     // subscription names are identical.
     final normalizedLinks = _normalizeShareLinkSubscription(content);
-    if (normalizedLinks != null) {\n      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';\n    }\n    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
+    if (normalizedLinks != null) {
+      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';
+    }
+    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
     var uniqueName = existing?['name'] ?? baseName;
     if (existing == null) {
