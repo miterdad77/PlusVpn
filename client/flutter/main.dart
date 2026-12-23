@@ -177,7 +177,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _refreshConfigurations(String content, String format) {
     if (format == 'conf') {
-      final endpoint = RegExp(r'^Endpoint\\s*=\\s*(.+)
+      final endpoint = RegExp(r'^\s*Endpoint\s*=\s*(.+)$', multiLine: true).firstMatch(content)?.group(1)?.trim();
+      _configurations = endpoint == null
+          ? []
+          : [{'name': selectedProfile, 'host': endpoint, 'ping': '— ms'}];
+      _selectedConfigurationIndex = 0;
+      return;
+    }
+    try {
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
       _configurations = _extractConfigurations(decoded);
       _selectedConfigurationIndex = 0;
     } catch (_) {
@@ -254,7 +262,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _validateProfile(String content, String format) {
     try {
       if (format == 'conf') {
-        final hasInterface = RegExp(r'^\\s*\\[Interface\\]\\s*
+        final hasInterface = RegExp(r'^\s*\[Interface\]\s*$', multiLine: true).hasMatch(content);
+        final hasPeer = RegExp(r'^\s*\[Peer\]\s*$', multiLine: true).hasMatch(content);
+        final hasPrivateKey = RegExp(r'^\s*PrivateKey\s*=', multiLine: true).hasMatch(content);
+        final hasEndpoint = RegExp(r'^\s*Endpoint\s*=', multiLine: true).hasMatch(content);
+        return hasInterface && hasPeer && hasPrivateKey && hasEndpoint;
+      }
+      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+      return decoded is Map || decoded is List;
     } catch (_) {
       return false;
     }
