@@ -95,7 +95,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       await _tunnel.invokeMethod<void>(
         connected ? 'disconnect' : 'connect',
-        <String, dynamic>{'profile': selectedProfile},
+        <String, dynamic>{'profile': selectedProfile, 'profileContent': _profileContent},
       );
       // UI state changes only after an authoritative native tunnel event.
     } on PlatformException catch (error) {
