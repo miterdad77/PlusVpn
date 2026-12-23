@@ -23,17 +23,19 @@ Future<void> main() async {
   runApp(const PlusVpnApp());
 }
 
-final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('cold');
+final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('rose');
 final ValueNotifier<ThemeMode> appThemeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 ColorScheme _appColorScheme(Brightness brightness, String palette) {
   final seed = switch (palette) {
+    'rose' => const Color(0xFFE91D44),
     'warm' => const Color(0xFFE45B43),
     'mixed' => const Color(0xFF7558C8),
     _ => const Color(0xFF2768D8),
   };
   final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
   return switch (palette) {
+    'rose' => base.copyWith(secondary: const Color(0xFFF68CA7), tertiary: const Color(0xFF982E44), surface: brightness == Brightness.light ? const Color(0xFFFAFAFA) : const Color(0xFF21171A)),
     'warm' => base.copyWith(secondary: const Color(0xFFFF9A45), tertiary: const Color(0xFFB83B52)),
     'mixed' => base.copyWith(secondary: const Color(0xFFE17B63), tertiary: const Color(0xFF287D9B)),
     _ => base.copyWith(secondary: const Color(0xFF20A6A6), tertiary: const Color(0xFF7257C8)),
@@ -65,7 +67,7 @@ class _PlusVpnAppState extends State<PlusVpnApp> {
 
   Future<void> _restoreAppearance() async {
     final prefs = await SharedPreferences.getInstance();
-    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'cold';
+    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'rose';
     final mode = prefs.getString('plusvpn.appearance.mode') ?? 'system';
     appThemeModeNotifier.value = switch (mode) {
       'light' => ThemeMode.light,
@@ -2450,7 +2452,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
   String _paletteLabel() {
     final value = appPaletteNotifier.value;
-    return value == 'warm' ? tr('Warm', 'گرم') : value == 'mixed' ? tr('Mixed', 'ترکیبی') : tr('Cold', 'سرد');
+    return value == 'rose' ? tr('Rose', 'رز') : value == 'warm' ? tr('Warm', 'گرم') : value == 'mixed' ? tr('Mixed', 'ترکیبی') : tr('Cold', 'سرد');
   }
 
   String _themeModeLabel() => switch (appThemeModeNotifier.value) {
@@ -2475,6 +2477,17 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               children: [
                 Text(tr('Color combination', 'ترکیب رنگ'), style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'rose',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Rose — selected palette', 'رز — پالت انتخابی شما')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFFE91D44), Color(0xFFFAFAFA), Color(0xFF982E44), Color(0xFFF68CA7), Color(0xFFC3949D)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'cold',
@@ -2504,21 +2517,21 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   value: ThemeMode.light,
                   groupValue: mode,
                   onChanged: (v) => setDialogState(() => mode = v ?? mode),
-                  title: Text(tr('Light / Day', 'روشن / روز')),
+                  title: Text(tr('White', 'سفید')),
                 ),
                 RadioListTile<ThemeMode>(
                   contentPadding: EdgeInsets.zero,
                   value: ThemeMode.dark,
                   groupValue: mode,
                   onChanged: (v) => setDialogState(() => mode = v ?? mode),
-                  title: Text(tr('Dark / Night', 'تاریک / شب')),
+                  title: Text(tr('Black', 'سیاه')),
                 ),
                 RadioListTile<ThemeMode>(
                   contentPadding: EdgeInsets.zero,
                   value: ThemeMode.system,
                   groupValue: mode,
                   onChanged: (v) => setDialogState(() => mode = v ?? mode),
-                  title: Text(tr('Follow system settings', 'مطابق تنظیمات سیستم')),
+                  title: Text(tr('Auto', 'خودکار')),
                 ),
               ],
             )),
