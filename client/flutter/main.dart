@@ -661,6 +661,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text(_configurations[i]['country'] ?? tr('Country not specified','کشور مشخص نشده'),
                     style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
                 ])),
+                IconButton(
+                  tooltip: tr('Test config', 'تست کانفیگ'),
+                  icon: const Icon(Icons.play_circle_outline, color: Color(0xFF526DDB)),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showPlusVpnMessage(tr(
+                    'Config test needs the native proxy/tunnel engine; this item is selected for testing.',
+                    'تست این کانفیگ به موتور بومی پروکسی/تونل نیاز دارد؛ این مورد برای تست انتخاب شد.')),
+                ),
+                IconButton(
+                  tooltip: tr('TCP ping', 'پینگ TCP'),
+                  icon: const Icon(Icons.network_ping, color: Color(0xFFED1844)),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => showPlusVpnMessage(tr(
+                    'Per-config TCP ping is pending native engine integration.',
+                    'پینگ TCP تک‌کانفیگ پس از اتصال موتور بومی فعال می‌شود.')),
+                ),
                 if (i == _selectedConfigurationIndex)
                   const Icon(Icons.check_circle, color: Color(0xFF526DDB)),
               ]),
