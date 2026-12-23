@@ -89,7 +89,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final i = _savedProfiles.indexWhere((p) => p['content'] == _profileContent);
         // Match by exact profile content first. A name-only OR match can overwrite
         // a different saved profile when users keep multiple profiles with the same name.
-        final matchingName = i < 0 ? _savedProfiles.indexWhere((p) => p['name'] == selectedProfile && p['format'] == _profileFormat) : -1;\n        final targetIndex = i >= 0 ? i : matchingName;
+        final matchingName = i < 0 ? _savedProfiles.indexWhere((p) => p['name'] == selectedProfile && p['format'] == _profileFormat) : -1;
+        final targetIndex = i >= 0 ? i : matchingName;
         final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!};
         if (targetIndex >= 0) _savedProfiles[targetIndex] = record; else _savedProfiles.add(record);
       }
