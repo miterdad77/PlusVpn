@@ -183,7 +183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const Divider(),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Imported endpoints', 'اتصال‌های واردشده'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
                     for (var index = 0; index < _configurations.length; index++)
-                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { setState(() => _selectedConfigurationIndex = index); Navigator.pop(sheetContext); }),
+                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { Navigator.pop(sheetContext); _selectConfiguration(index); }),
                   ],
                 ],
               )),
