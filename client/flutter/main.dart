@@ -373,6 +373,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _handleConfigurationAction(int index, int action) async {
+    if (index < 0 || index >= _configurations.length) return;
+    setState(() => _selectedConfigurationIndex = index);
+    final currentName = _configurations[index]['name'] ?? 'Config ${index + 1}';
+    switch (action) {
+      case 4:
+        final controller = TextEditingController(text: currentName);
+        final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(tr('Rename configuration', 'تغییر نام کانفیگ')),
+          content: TextField(controller: controller, autofocus: true, decoration: InputDecoration(labelText: tr('Configuration name', 'نام کانفیگ'))),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel', 'انصراف'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: Text(tr('Save', 'ذخیره')))],
+        ));
+        controller.dispose();
+        if (value != null && value.trim().isNotEmpty && mounted) {
+          setState(() => _configurations[index]['name'] = value.trim());
+          showPlusVpnMessage(tr('Configuration renamed', 'نام کانفیگ تغییر کرد'));
+        }
+        return;
+      case 9:
+        final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(tr('Delete configuration?', 'حذف کانفیگ؟')),
+          content: Text(tr('Remove this configuration from the current list?', 'این کانفیگ از فهرست فعلی حذف شود؟')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'انصراف'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete', 'حذف'), style: const TextStyle(color: Color(0xFFED1844))))],
+        ));
+        if (confirmed == true && mounted) {
+          setState(() {
+            _configurations.removeAt(index);
+            if (_configurations.isEmpty) _selectedConfigurationIndex = 0;
+            else if (_selectedConfigurationIndex >= _configurations.length) _selectedConfigurationIndex = _configurations.length - 1;
+          });
+          showPlusVpnMessage(tr('Configuration removed from the current list', 'کانفیگ از فهرست فعلی حذف شد'));
+        }
+        return;
+      case 7:
+        showPlusVpnMessage(tr('TCP ping for this config requires the native proxy engine', 'پینگ TCP این کانفیگ به موتور بومی پروکسی نیاز دارد'));
+        return;
+      case 8:
+        showPlusVpnMessage(tr('Real delay for this config requires an active native tunnel', 'تأخیر واقعی این کانفیگ به تونل بومی فعال نیاز دارد'));
+        return;
+      case 3:
+        showPlusVpnMessage(tr('Per-config editing needs a config-specific parser/editor', 'ویرایش مستقل کانفیگ به ویرایشگر اختصاصی نیاز دارد'));
+        return;
+      case 0:
+      case 1:
+      case 2:
+      case 5:
+      case 6:
+        showPlusVpnMessage(tr('This action needs individual config share/export/group support', 'این عملیات به پشتیبانی مستقل اشتراک‌گذاری، خروجی یا گروه‌بندی نیاز دارد'));
+        return;
+    }
+  }
+
   void _handleProfileAction(int action) {
     switch (action) {
       case 2:
@@ -684,8 +738,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   tooltip: tr('Configuration actions', 'عملیات کانفیگ'),
                   icon: const Icon(Icons.more_vert, color: Color(0xFF526DDB)),
                   onSelected: (action) {
-                    setState(() => _selectedConfigurationIndex = i);
-                    _handleProfileAction(action);
+                    _handleConfigurationAction(i, action);
                   },
                   itemBuilder: (context) => [
                     _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
