@@ -38,8 +38,17 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Generate Android Gradle wrapper
-        working-directory: client/flutter/android
-        run: gradle wrapper --gradle-version 8.9
+      - name: Generate Android Gradle wrapper in a clean project
+        run: |
+          mkdir -p /tmp/gradle-wrapper-project
+          cd /tmp/gradle-wrapper-project
+          printf "rootProject.name = 'wrapper-generator'\n" > settings.gradle
+          printf "plugins { id 'base' }\n" > build.gradle
+          gradle wrapper --gradle-version 8.9
+          cp gradlew "$GITHUB_WORKSPACE/client/flutter/android/"
+          cp gradlew.bat "$GITHUB_WORKSPACE/client/flutter/android/"
+          mkdir -p "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper"
+          cp gradle/wrapper/gradle-wrapper.jar "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
+          cp gradle/wrapper/gradle-wrapper.properties "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
       - name: Build Android debug APK
         run: flutter build apk --debug --android-skip-build-dependency-validation
