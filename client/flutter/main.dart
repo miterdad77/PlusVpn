@@ -2698,16 +2698,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ]),
   );
 
-  Widget _actionRow(IconData icon, String label, VoidCallback action, {bool destructive = false}) =>
-    ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: destructive ? const Color(0xFFED1844) : const Color(0xFF526DDB)),
-      title: Text(label, style: TextStyle(color: destructive ? const Color(0xFFED1844) : null,
-        fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.chevron_right, color: Colors.blueGrey),
-      onTap: action,
-    );
-
   Widget _toolTile(IconData icon, String title, String subtitle, VoidCallback action, {Widget? trailing}) =>
     ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
