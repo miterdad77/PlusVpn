@@ -9,8 +9,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:yaml/yaml.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sing_box/sing_box.dart';
 
-void main() => runApp(const PlusVpnApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SingBox.instance.initialize(const SingBoxOptions(
+    android: SingBoxAndroidOptions(notificationTitle: 'PlusVPN', stopActionTitle: 'Disconnect'),
+  ));
+  runApp(const PlusVpnApp());
+}
 
 class PlusVpnApp extends StatelessWidget {
   const PlusVpnApp({super.key});
@@ -31,9 +38,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  static const MethodChannel _tunnel = MethodChannel('plusvpn/tunnel');
-  static const EventChannel _tunnelEvents = EventChannel('plusvpn/tunnel_events');
-  StreamSubscription<dynamic>? _tunnelSubscription;
+  StreamSubscription<SingBoxConnectionStatus>? _tunnelSubscription;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
   int _activeTab = 0;
@@ -185,10 +190,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _restoreLocalData();
-    _tunnelSubscription = _tunnelEvents.receiveBroadcastStream().listen(
-      _handleTunnelEvent,
+    _tunnelSubscription = SingBox.instance.watchConnectionStatus().listen(
+      (status) {
+        if (!mounted) return;
+        final next = status == SingBoxConnectionStatus.connected;
+        final changed = connected != next;
+        setState(() { connected = next; _tunnelStateKnown = true; });
+        if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'sing-box VPN connected' : 'sing-box VPN disconnected');
+      },
       onError: (Object error) {
-        _recordLog('ERROR', 'Tunnel event stream failed; tunnel state is now unknown: $error');
+        _recordLog('ERROR', 'sing-box status stream failed: $error');
         if (mounted) setState(() => _tunnelStateKnown = false);
       },
     );
@@ -200,68 +211,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  void _handleTunnelEvent(dynamic event) {
-    bool? next;
-    if (event is bool) {
-      next = event;
-    } else if (event is Map) {
-      final value = event['connected'] ?? event['isConnected'];
-      if (value is bool) next = value;
-    } else if (event is String) {
-      if (event.toLowerCase() == 'connected') next = true;
-      if (event.toLowerCase() == 'disconnected') next = false;
-    }
-    if (next != null && mounted) {
-      final changed = connected != next;
-      setState(() {
-        connected = next!;
-        _tunnelStateKnown = true;
-      });
-      if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'VPN tunnel connected' : 'VPN tunnel disconnected');
-    }
-  }
-
   Future<void> _toggleTunnel() async {
     if (!_tunnelStateKnown) {
-      showPlusVpnMessage(tr(
-        'Tunnel status is unknown. Waiting for the native VPN service.',
-        'وضعیت تونل مشخص نیست؛ منتظر پاسخ سرویس بومی VPN بمانید.',
-      ));
+      showPlusVpnMessage(tr('Waiting for sing-box VPN status', 'در انتظار وضعیت موتور sing-box'));
       return;
     }
     if (!connected && !hasProfile) {
       showPlusVpnMessage(tr('Import a profile before connecting', 'برای اتصال ابتدا یک پروفایل وارد کنید'));
       return;
     }
-    if (!connected && _profileFormat != 'conf') {
-      showPlusVpnMessage(tr(
-        'The native WireGuard engine currently accepts .conf profiles only',
-        'موتور بومی WireGuard فعلاً فقط پروفایل با پسوند conf را می‌پذیرد',
-      ));
-      return;
-    }
     if (_tunnelRequestInProgress) return;
     setState(() => _tunnelRequestInProgress = true);
-    _recordLog('INFO', connected ? 'Disconnect requested' : 'Connect requested for $selectedProfile');
+    _recordLog('INFO', connected ? 'sing-box disconnect requested' : 'sing-box connect requested for $selectedProfile');
     try {
-      await _tunnel.invokeMethod<void>(
-        connected ? 'disconnect' : 'connect',
-        <String, dynamic>{
-          'profile': selectedProfile,
-          'profileContent': _profileContent,
-        },
-      );
-      // UI state changes only after an authoritative native tunnel event.
-    } on PlatformException catch (error) {
-      _recordLog('ERROR', 'Tunnel operation failed: ${error.message ?? error.code}');
-      if (mounted) {
-        showPlusVpnMessage(error.message ?? tr('VPN engine is unavailable', 'موتور اتصال VPN در دسترس نیست'));
+      if (connected) {
+        await SingBox.instance.disconnect();
+      } else {
+        final servers = await SingBox.instance.importServerConfigs(_profileContent!);
+        if (servers.isEmpty) throw const FormatException('No supported servers found in the profile.');
+        await SingBox.instance.connectToServers(servers);
       }
-    } on MissingPluginException {
-      _recordLog('WARNING', 'Native VPN engine plugin is missing');
-      if (mounted) {
-        showPlusVpnMessage(tr('VPN engine is not installed on this platform yet', 'موتور VPN هنوز برای این پلتفرم نصب نشده است'));
-      }
+    } on SingBoxException catch (error) {
+      _recordLog('ERROR', 'sing-box operation failed: ${error.message}');
+      if (mounted) showPlusVpnMessage(error.message);
+    } catch (error) {
+      _recordLog('ERROR', 'sing-box operation failed: $error');
+      if (mounted) showPlusVpnMessage(error.toString());
     } finally {
       if (mounted) setState(() => _tunnelRequestInProgress = false);
     }
