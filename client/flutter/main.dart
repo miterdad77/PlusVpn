@@ -126,12 +126,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final p = _savedProfiles[i]; final active = p['content'] == _profileContent;
               return ListTile(leading: Icon(active ? Icons.radio_button_checked : Icons.insert_drive_file_outlined),
                 title: Text(p['name']!, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(p['format']!.toUpperCase()),
-                trailing: active ? Text(tr('Active', 'فعال')) : const Icon(Icons.chevron_right),
+                trailing: active ? Text(tr('Active', 'فعال')) : IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFED1844)), tooltip: tr('Delete saved profile', 'حذف پروفایل ذخیره‌شده'), onPressed: () => _deleteSavedProfile(p)),
                 onTap: () { Navigator.pop(ctx); if (!active) _switchSavedProfile(p); },);
             })),
           Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: () { Navigator.pop(ctx); _showAddProfileOptions(); },
             icon: const Icon(Icons.add), label: Text(tr('Import another profile', 'وارد کردن پروفایل دیگر')))),
         ]))));
+  }
+
+  Future<void> _deleteSavedProfile(Map<String, String> profile) async {
+    if (profile['content'] == _profileContent) {
+      showPlusVpnMessage(tr('Delete the active profile from the profile menu', 'پروفایل فعال را از منوی پروفایل حذف کنید'));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete saved profile?', 'حذف پروفایل ذخیره‌شده؟')),
+        content: Text(tr('This removes this profile from local secure storage.', 'این پروفایل از حافظه امن محلی حذف می‌شود.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'انصراف'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete', 'حذف'), style: const TextStyle(color: Color(0xFFED1844)))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _savedProfiles.removeWhere((p) => p['content'] == profile['content']));
+    await _persistProfile();
+    showPlusVpnMessage(tr('Saved profile deleted', 'پروفایل ذخیره‌شده حذف شد'));
   }
 
   Future<void> _persistLanguage() async {
