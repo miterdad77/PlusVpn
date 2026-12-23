@@ -634,6 +634,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ),
   );
 
+  Future<void> _importProfileContent(String content, String format, String name) async {
+    if (!_validateProfile(content, format)) {
+      if (mounted) showPlusVpnMessage(tr('Invalid profile structure or WireGuard .conf file', 'ساختار پروفایل یا فایل WireGuard conf معتبر نیست'));
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      selectedProfile = name;
+      hasProfile = true;
+      _profileContent = content;
+      _profileFormat = format;
+      _refreshConfigurations(content, format);
+    });
+    showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
+  }
+
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -644,37 +660,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final file = result.files.single;
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('Could not read selected file', 'خواندن فایل انتخاب‌شده ممکن نشد'));
+      if (mounted) showPlusVpnMessage(tr('Could not read selected file', 'خواندن فایل انتخاب‌شده ممکن نشد'));
       return;
     }
-
     final extension = (file.extension ?? '').toLowerCase();
-    final format = extension == 'json'
-        ? 'json'
-        : extension == 'conf' ? 'conf' : 'yaml';
-    String content;
+    final format = extension == 'json' ? 'json' : extension == 'conf' ? 'conf' : 'yaml';
     try {
-      content = utf8.decode(bytes);
+      await _importProfileContent(utf8.decode(bytes), format, file.name);
     } catch (_) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('The selected file is not valid UTF-8 text', 'فایل انتخاب‌شده متن UTF-8 معتبر نیست'));
+      if (mounted) showPlusVpnMessage(tr('The selected file is not valid UTF-8 text', 'فایل انتخاب‌شده متن UTF-8 معتبر نیست'));
+    }
+  }
+
+  Future<void> _importFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final content = data?.text?.trim();
+    if (content == null || content.isEmpty) {
+      if (mounted) showPlusVpnMessage(tr('Clipboard is empty', 'محتوای کلیپ‌بورد خالی است'));
       return;
     }
-    if (!_validateProfile(content, format)) {
-      if (!mounted) return;
-      showPlusVpnMessage(tr('Invalid profile structure or WireGuard .conf file', 'ساختار پروفایل یا فایل WireGuard conf معتبر نیست'));
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      selectedProfile = file.name;
-      hasProfile = true;
-      _profileContent = content;
-      _profileFormat = format;
-      _refreshConfigurations(content, format);
-    });
-    showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
+    final format = content.startsWith('[Interface]') ? 'conf' : content.trimLeft().startsWith('{') ? 'json' : 'yaml';
+    await _importProfileContent(content, format, tr('Clipboard profile', 'پروفایل کلیپ‌بورد'));
+  }
+
+  Future<void> _pasteProfileContent() async {
+    final controller = TextEditingController();
+    final content = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Paste profile content', 'چسباندن محتوای پروفایل')),
+        content: SizedBox(width: 520, child: TextField(
+          controller: controller, minLines: 8, maxLines: 16, autofocus: true,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          decoration: InputDecoration(hintText: tr('Paste YAML, JSON or WireGuard .conf here', 'محتوای YAML، JSON یا WireGuard conf را اینجا بچسبانید')),
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel', 'انصراف'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: Text(tr('Import', 'وارد کردن'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (content == null || content.trim().isEmpty) return;
+    final text = content.trim();
+    final format = text.startsWith('[Interface]') ? 'conf' : text.startsWith('{') ? 'json' : 'yaml';
+    await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
+  }
+
+  Future<void> _showAddProfileOptions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('Add profile', 'افزودن پروفایل'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          ListTile(leading: const Icon(Icons.folder_open, color: Color(0xFF526DDB)), title: Text(tr('Choose file from device', 'انتخاب فایل از گوشی')), subtitle: Text(tr('YAML, JSON or WireGuard .conf', 'فایل YAML، JSON یا WireGuard conf')), onTap: () { Navigator.pop(ctx); importProfile(); }),
+          ListTile(leading: const Icon(Icons.content_paste, color: Color(0xFF526DDB)), title: Text(tr('Import from clipboard', 'وارد کردن از کلیپ‌بورد')), subtitle: Text(tr('Copy a profile text, then import it', 'متن پروفایل را کپی و وارد کنید')), onTap: () { Navigator.pop(ctx); _importFromClipboard(); }),
+          ListTile(leading: const Icon(Icons.edit_note, color: Color(0xFF526DDB)), title: Text(tr('Paste profile content', 'چسباندن محتوای پروفایل')), subtitle: Text(tr('Paste YAML, JSON or WireGuard config manually', 'چسباندن دستی محتوای YAML، JSON یا WireGuard')), onTap: () { Navigator.pop(ctx); _pasteProfileContent(); }),
+        ]),
+      )),
+    );
   }
 
   @override
