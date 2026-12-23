@@ -760,29 +760,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 16),
         panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          heading(Icons.dns_outlined, tr('Configurations', 'کانفیگ‌ها')),
+          Row(children: [
+            Expanded(child: heading(Icons.dns_outlined, tr('Proxies', 'پروکسی‌ها'))),
+            Text('${_configurations.length} ${tr('available', 'موجود')}',
+              style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F5FF),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(children: [
+              CountryFlag(emoji: _flagEmoji(_configurations[_selectedConfigurationIndex]['country']), width: 46, height: 30),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_configurations[_selectedConfigurationIndex]['name']!,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(tr('Selected proxy', 'پروکسی انتخاب‌شده'),
+                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+              ])),
+              pill('— ms'),
+              const SizedBox(width: 6),
+              const Icon(Icons.check_circle, color: Color(0xFF526DDB), size: 20),
+            ]),
+          ),
           const SizedBox(height: 10),
           for (var i = 0; i < _configurations.length; i++)
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _selectedConfigurationIndex = i),
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                decoration: BoxDecoration(
-                  color: i == _selectedConfigurationIndex ? const Color(0xFFE9ECFF) : const Color(0xFFF7F8FD),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : Colors.transparent),
+            if (i != _selectedConfigurationIndex)
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _selectedConfigurationIndex = i),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9FAFF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(children: [
+                    CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 38, height: 25),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Text('— ms', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.radio_button_unchecked, color: Colors.blueGrey, size: 19),
+                  ]),
                 ),
-                child: Row(children: [
-                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 42, height: 27),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (i == _selectedConfigurationIndex)
-                    const Icon(Icons.check_circle, color: Color(0xFF526DDB), size: 19),
-                ]),
               ),
-            ),
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => setState(() => _activeTab = 1),
+            icon: const Icon(Icons.arrow_forward, size: 17),
+            label: Text(tr('Manage proxies', 'مدیریت پروکسی‌ها')),
+          )),
         ])),
       ],
 
