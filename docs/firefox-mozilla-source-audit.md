@@ -99,3 +99,12 @@ User requested the app-routing section to match Arman VPN's behavior, not its vi
 - Package discovery is based on launchable apps. Android package visibility and store policy may restrict broad app enumeration in Play-distributed builds; the current CI/test APK is sideloaded, and Play policy review is required before store release.
 - The editor prevents applying an empty VPN allow-list because the current engine treats an empty list as “all apps,” which would otherwise invert the intended safety behavior.
 - Code is committed, but Flutter analyzer/Android CI and real-device per-app routing tests have not yet been run in this implementation pass. Do not treat commit presence as tunnel behavior verified on a phone.
+
+
+## Fourth-pass security and build notes (2026-12-24)
+
+- Checked the upstream core README and its mobile package documentation. The Android AAR is generated from source using Go/gomobile; upstream does not publish a ready-made AAR in the repo. CI must pin a source commit, install the matching Go/gomobile toolchain, build the AAR and native TUN bridge reproducibly, and record checksums for the outputs. Do not treat the full upstream APK release as an SDK/library.
+- The upstream README currently states account credentials are stored in plaintext JSON with owner-only permissions on Linux and explicitly notes the lack of Windows DPAPI integration. Therefore earlier wording that implied core credentials are necessarily encrypted is too strong. Before embedding the core in PlusVpn, inspect the Android storage path and add/verify Android-private storage protections; do not promise encryption-at-rest unless implemented and tested.
+- The mobile AAR exposes daemon start/stop and status, but account sign-in, challenge handling, locations and quota are chiefly managed via the authenticated local dashboard API. The integration therefore needs a Kotlin API client with loopback-only transport, per-install token handling, request/response validation, and no secret-bearing logs.
+- The core's TunConfig is only one part of the tunnel: the Android VPN service must establish the TUN descriptor and run the upstream native tun2socks bridge, while excluding core/app traffic from its own VPN. PlusVpn must port or adapt that lifecycle and coordinate with sing-box; simply adding core.aar is not a functional full-device VPN.
+- This audit is source review, not runtime verification. No Mozilla login, email/TOTP/unblock/CAPTCHA challenge, account quota, real proxy request, leak test, or Android-device tunnel was exercised by this pass.
