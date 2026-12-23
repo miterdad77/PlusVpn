@@ -287,7 +287,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (!mounted) return;
           final next = status == SingBoxConnectionStatus.connected;
           final changed = connected != next;
-          setState(() { connected = next; _tunnelStateKnown = true; });
+          setState(() {
+            connected = next;
+            _tunnelStateKnown = true;
+            if (!next) _activeConfigurationIndex = -1;
+          });
           if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'sing-box VPN connected' : 'sing-box VPN disconnected');
         },
         onError: (Object error) {
@@ -329,6 +333,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? servers[_selectedConfigurationIndex].id
             : null;
         await SingBox.instance.connectToServers(servers, selectedId: selectedId);
+        if (mounted) setState(() => _activeConfigurationIndex = _selectedConfigurationIndex);
       }
     } on SingBoxException catch (error) {
       _recordLog('ERROR', 'sing-box operation failed: ${error.message}');
@@ -346,12 +351,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, String>> _configurations = [];
   List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
+  int _activeConfigurationIndex = -1;
   String _proxySearch = '';
 
+  int get _dashboardConfigurationIndex {
+    final index = connected ? _activeConfigurationIndex : _selectedConfigurationIndex;
+    return index >= 0 && index < _configurations.length ? index : -1;
+  }
+
   String? get _selectedCountryCode {
-    if (_configurations.isEmpty || _selectedConfigurationIndex < 0 ||
-        _selectedConfigurationIndex >= _configurations.length) return null;
-    return _configurations[_selectedConfigurationIndex]['country'];
+    final index = _dashboardConfigurationIndex;
+    if (index < 0) return null;
+    return _configurations[index]['country'];
   }
 
   String? _countryCodeFrom(dynamic value) {
@@ -869,8 +880,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _selectConfiguration(int index) async {
     if (index < 0 || index >= _configurations.length) return;
-    setState(() => _selectedConfigurationIndex = index);
-    if (!connected) return;
+    if (!connected) {
+      setState(() => _selectedConfigurationIndex = index);
+      return;
+    }
     try {
       if (_runtimeServerConfigs.length != _configurations.length) {
         _runtimeServerConfigs = await SingBox.instance.importServerConfigs(_profileContent!);
@@ -886,6 +899,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
       await SingBox.instance.selectOutbound(group.tag, server.name);
       await SingBox.instance.setActiveServerConfig(server.id);
+      if (mounted) setState(() {
+        _selectedConfigurationIndex = index;
+        _activeConfigurationIndex = index;
+      });
       _recordLog('INFO', 'Selected proxy server ${server.name}');
       if (mounted) showPlusVpnMessage(tr('Server switched: ${server.name}', 'سرور تغییر کرد: ${server.name}'));
     } catch (error) {
@@ -1363,7 +1380,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
       if (_activeTab == 0) ...[
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, child: Text(persian ? 'English' : 'فارسی'))),
-      panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
+      dashboardPanel(SizedBox(height: 210, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
           pill(
             tr(
@@ -1420,20 +1437,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 14),
+      const SizedBox(height: 10),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 9),
         Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0), samples: _uploadHistory)), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0), samples: _downloadHistory))]),
       ])),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 14),
+      const SizedBox(height: 10),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 9),
         Row(children: [
           mode(tr('Rule','قوانین'), Icons.list_alt, _clashMode == 'Rule', () => _setClashMode('Rule')),
           mode(tr('Global','جهانی'), Icons.language, _clashMode == 'Global', () => _setClashMode('Global')),
           mode(tr('Direct','مستقیم'), Icons.adjust, _clashMode == 'Direct', () => _setClashMode('Direct')),
         ]),
       ])),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
+      const SizedBox(height: 10),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 9),
         Row(children: [
           Expanded(child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -1449,34 +1466,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count((hasProfile && _profileContent != null ? _extractProxyGroups(_profileContent!, _profileFormat).length : 0).toString(), tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count(_profileRuleCount().toString(), tr('Rules','قوانین'))]),
       ])),
       if (_configurations.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 10),
+        dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: heading(Icons.dns_outlined, tr('Proxies', 'پروکسی‌ها'))),
             IconButton(tooltip: tr('Quick proxy access', 'دسترسی سریع پروکسی‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: false), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
             Text('${_configurations.length} ${tr('available', 'موجود')}',
               style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: const Color(0xFFF3F5FF),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Row(children: [
-              CountryFlag(emoji: _flagEmoji(_configurations[_selectedConfigurationIndex]['country']), width: 46, height: 30),
+              CountryFlag(emoji: _flagEmoji(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['country'] : null), width: 46, height: 30),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_configurations[_selectedConfigurationIndex]['name']!,
+                Text(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No active proxy', 'پروکسی فعالی نیست'),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 Text(tr('Selected proxy', 'پروکسی انتخاب‌شده'),
                   style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
               ])),
-              pill(_configurations[_selectedConfigurationIndex]['ping'] ?? '— ms'),
+              pill(_dashboardConfigurationIndex >= 0 ? (_configurations[_dashboardConfigurationIndex]['ping'] ?? '— ms') : '— ms'),
               const SizedBox(width: 6),
-              const Icon(Icons.check_circle, color: Color(0xFF526DDB), size: 20),
+              Icon(connected ? Icons.check_circle : Icons.radio_button_checked, color: connected ? const Color(0xFF16A765) : const Color(0xFF526DDB), size: 20),
             ]),
           ),
           const SizedBox(height: 10),
@@ -1486,8 +1503,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => _selectConfiguration(i),
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF9FAFF),
                     borderRadius: BorderRadius.circular(14),
@@ -2343,6 +2360,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final selected = _savedProfiles.where((p) => p['name'] == preferredName).firstOrNull ??
           (_savedProfiles.isNotEmpty ? _savedProfiles.first : null);
       _runtimeServerConfigs = [];
+      _activeConfigurationIndex = -1;
       if (mounted) setState(() {
         persian = decoded['persian'] == true;
         selectedProfile = selected?['name'] ?? tr('No profile selected', 'پروفایلی انتخاب نشده');
@@ -2484,12 +2502,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
 
   Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
+  Widget dashboardPanel(Widget child) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.045), blurRadius: 12, offset: const Offset(0,4))]), child: child);
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
   String _formatTrafficTotal(num value) => value >= 1024 * 1024 * 1024 ? '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB' : value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(1)} MB' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB' : '${value.toStringAsFixed(0)} B';
   Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B', List<double> samples = const []}) => Container(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    padding: const EdgeInsets.fromLTRB(11, 10, 11, 6),
     decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -2497,11 +2516,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
       ]),
-      const SizedBox(height: 8),
-      Text(value, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      Text(value, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
       Text('Total $total', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
       const SizedBox(height: 4),
-      SizedBox(height: 42, width: double.infinity,
+      SizedBox(height: 28, width: double.infinity,
         child: CustomPaint(painter: TrafficSparklinePainter(
           color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB),
           samples: List<double>.of(samples),
@@ -2529,7 +2548,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC),
           borderRadius: BorderRadius.circular(24),
