@@ -40,7 +40,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   StreamSubscription<SingBoxConnectionStatus>? _tunnelSubscription;
   StreamSubscription<List<SingBoxOutboundGroup>>? _groupsSubscription;
+  StreamSubscription<SingBoxConnectionStats>? _statsSubscription;
   List<SingBoxOutboundGroup> _liveGroups = [];
+  SingBoxConnectionStats? _liveStats;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
   int _activeTab = 0;
@@ -192,6 +194,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _restoreLocalData();
+    _statsSubscription = SingBox.instance.watchConnectionStats().listen((stats) {
+      if (mounted) setState(() => _liveStats = stats);
+    }, onError: (Object error) => _recordLog('WARNING', 'Live traffic stats unavailable: $error'));
     _groupsSubscription = SingBox.instance.watchGroups().listen((groups) {
       if (mounted) setState(() => _liveGroups = groups);
     }, onError: (Object error) => _recordLog('WARNING', 'Could not read live proxy groups: $error'));
@@ -214,6 +219,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _tunnelSubscription?.cancel();
     _groupsSubscription?.cancel();
+    _statsSubscription?.cancel();
     super.dispose();
   }
 
@@ -1022,7 +1028,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ]))),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 14),
-        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'))), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true))]),
+        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0))), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0)))]),
       ])),
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 14),
@@ -1633,7 +1639,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
-  Widget speedCard(IconData icon, String text, {bool red = false}) => Container(
+  String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
+  String _formatTrafficTotal(num value) => value >= 1024 * 1024 * 1024 ? '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB' : value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(1)} MB' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB' : '${value.toStringAsFixed(0)} B';
+  Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B'}) => Container(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1643,8 +1651,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
       ]),
       const SizedBox(height: 8),
-      const Text('0 B/s', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
-      const Text('Total 0 B', style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
+      Text(value, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+      Text('Total $total', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
       const SizedBox(height: 4),
       SizedBox(height: 42, width: double.infinity,
         child: CustomPaint(painter: TrafficSparklinePainter(
