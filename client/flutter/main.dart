@@ -1101,7 +1101,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 16),
       panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 14),
         Row(children: [
-          Expanded(child: Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+          Expanded(child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _showDashboardQuickSheet(profiles: true),
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+          )),
+          IconButton(tooltip: tr('Quick profile access', 'دسترسی سریع پروفایل‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: true), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
           profileMenu(),
         ]),
         Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
@@ -1114,6 +1119,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: heading(Icons.dns_outlined, tr('Proxies', 'پروکسی‌ها'))),
+            IconButton(tooltip: tr('Quick proxy access', 'دسترسی سریع پروکسی‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: false), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
             Text('${_configurations.length} ${tr('available', 'موجود')}',
               style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
           ]),
