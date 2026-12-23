@@ -26,6 +26,14 @@ android {
         versionCode flutter.versionCode
         versionName flutter.versionName
     }
+
+    buildTypes {
+        release {
+            // Use the local debug key for installable CI/test builds.
+            // Replace with a private release keystore for store distribution.
+            signingConfig signingConfigs.debug
+        }
+    }
 }
 
 flutter {
