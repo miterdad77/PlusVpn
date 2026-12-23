@@ -171,7 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const Divider(),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Live proxy groups', 'گروه‌های زنده پروکسی'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
                     for (final group in _liveGroups)
-                      ListTile(leading: const Icon(Icons.hub_outlined), title: Text(group.tag), subtitle: Text('${group.type} · ${group.selected ?? tr('Not selected', 'انتخاب نشده')}'), onTap: () { Navigator.pop(sheetContext); setState(() => _activeTab = 1); }),
+                      ListTile(leading: const Icon(Icons.hub_outlined), title: Text(group.tag), subtitle: Text('${group.type} · ${group.selected}'), onTap: () { Navigator.pop(sheetContext); setState(() => _activeTab = 1); }),
                   ],
                   if (_configurations.isNotEmpty) ...[
                     const Divider(),
