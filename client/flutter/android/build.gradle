@@ -10,14 +10,17 @@ rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 
-    // Apply the required Android SDK level as soon as each Android
-    // plugin creates its extension. Avoid afterEvaluate: with modern
-    // Gradle/AGP evaluation ordering, a project may already be evaluated.
+    // Set compileSdk after each Android module has finished configuring
+    // its DSL, so plugin modules cannot overwrite the required API level.
     plugins.withId("com.android.application") {
-        extensions.getByName("android").compileSdk = 36
+        extensions.getByName("androidComponents").finalizeDsl { androidExtension ->
+            androidExtension.compileSdk = 36
+        }
     }
     plugins.withId("com.android.library") {
-        extensions.getByName("android").compileSdk = 36
+        extensions.getByName("androidComponents").finalizeDsl { androidExtension ->
+            androidExtension.compileSdk = 36
+        }
     }
 }
 
