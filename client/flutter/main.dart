@@ -34,6 +34,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   StreamSubscription<dynamic>? _tunnelSubscription;
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   int _activeTab = 0;
+  final List<Map<String, String>> _runtimeLogs = [];
+  void _recordLog(String level, String message) {
+    _runtimeLogs.insert(0, {'time': DateTime.now().toIso8601String(), 'level': level, 'message': message});
+    if (_runtimeLogs.length > 500) _runtimeLogs.removeLast();
+  }
+  Future<void> _exportLogs() async {
+    final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('\\n');
+    try {
+      final path = await FilePicker.platform.saveFile(dialogTitle: tr('Export logs', 'ذخیره گزارش‌ها'), fileName: 'plusvpn-logs.txt', type: FileType.custom, allowedExtensions: ['txt'], bytes: Uint8List.fromList(utf8.encode(textData)));
+      if (mounted && path != null) showPlusVpnMessage(tr('Logs exported', 'گزارش‌ها ذخیره شدند'));
+    } catch (_) { if (mounted) showPlusVpnMessage(tr('Could not export logs', 'ذخیره گزارش‌ها ممکن نشد')); }
+  }
 
   @override
   void initState() {
@@ -1001,34 +1013,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _showLogsDialog() {
     var filter = 0;
     showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
-      return AlertDialog(
-        title: Text(tr('Application logs', 'گزارش‌های برنامه')),
-        content: SizedBox(width: 440, height: 360, child: Column(children: [
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 0, label: Text(tr('All', 'همه')), icon: const Icon(Icons.list_alt)),
-              ButtonSegment(value: 1, label: Text(tr('Error', 'خطا')), icon: const Icon(Icons.error_outline)),
-              ButtonSegment(value: 2, label: Text(tr('Warning', 'هشدار')), icon: const Icon(Icons.warning_amber_outlined)),
-            ],
-            selected: {filter},
-            onSelectionChanged: (value) => setDialogState(() => filter = value.first),
-          ),
-          const SizedBox(height: 12),
-          Expanded(child: Container(width: double.infinity, padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFFF7EFF0), borderRadius: BorderRadius.circular(14)),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(filter == 1 ? Icons.error_outline : filter == 2 ? Icons.warning_amber_outlined : Icons.receipt_long,
-                color: filter == 1 ? const Color(0xFFED1844) : filter == 2 ? const Color(0xFFE59A26) : const Color(0xFF526DDB), size: 32),
-              const SizedBox(height: 10),
-              Text(tr('No runtime logs are available yet', 'هنوز گزارش اجرایی ثبت نشده'), textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(tr('Live log collection will appear here after the native VPN/proxy engine is connected. This filter is ready, but no sample entries are fabricated.', 'با اتصال موتور Native VPN/Proxy، گزارش‌های زنده اینجا نمایش داده می‌شوند. فیلترها آماده‌اند اما گزارش نمونه یا ساختگی نشان داده نمی‌شود.'), textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
-            ]))),
-        ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
-      );
+      final entries = _runtimeLogs.where((e) => filter == 0 || (filter == 1 && e['level'] == 'ERROR') || (filter == 2 && e['level'] == 'WARNING')).toList();
+      return AlertDialog(title: Text(tr('Application logs', 'گزارش‌های برنامه')),
+        content: SizedBox(width: 440, height: 390, child: Column(children: [
+          SegmentedButton<int>(segments: [ButtonSegment(value: 0, label: Text(tr('All', 'همه')), icon: const Icon(Icons.list_alt)), ButtonSegment(value: 1, label: Text(tr('Error', 'خطا')), icon: const Icon(Icons.error_outline)), ButtonSegment(value: 2, label: Text(tr('Warning', 'هشدار')), icon: const Icon(Icons.warning_amber_outlined))], selected: {filter}, onSelectionChanged: (v) => setDialogState(() => filter = v.first)),
+          const SizedBox(height: 10), Expanded(child: entries.isEmpty ? Center(child: Text(tr('No matching logs yet', 'هنوز گزارشی مطابق فیلتر نیست'))) : ListView.separated(itemCount: entries.length, separatorBuilder: (_, __) => const Divider(height: 1), itemBuilder: (_, i) {
+            final e = entries[i]; final level = e['level'] ?? 'INFO'; final color = level == 'ERROR' ? const Color(0xFFED1844) : level == 'WARNING' ? const Color(0xFFE59A26) : const Color(0xFF526DDB);
+            return ListTile(dense: true, leading: Icon(level == 'ERROR' ? Icons.error_outline : level == 'WARNING' ? Icons.warning_amber_outlined : Icons.info_outline, color: color), title: Text(e['message'] ?? '', style: const TextStyle(fontSize: 12)), subtitle: Text(e['time'] ?? '', style: const TextStyle(fontSize: 10)));
+          })),
+        ])), actions: [TextButton(onPressed: _exportLogs, child: Text(tr('Export TXT', 'خروجی TXT'))), TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن'))]));
     }));
   }
 
