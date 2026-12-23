@@ -49,3 +49,35 @@ Audit date: 2026-12-24
 
 ## Updated decision
 Proceed with upstream core source/module integration after validating its Android build targets and license obligations. First deliver the native account/core controller and UI state integration; then connect it to the existing single VPN lifecycle, add tests for account challenges and proxy/tunnel state, and only then build a release APK. Mozilla VPN remains a separate integration requiring its own supported client/runtime; Firefox account login alone does not activate it.
+
+
+## Third-pass implementation-level validation (2026-12-24)
+
+This pass checked the upstream public mobile-package API, Android packaging notes, and current release metadata rather than relying only on the desktop/core description.
+
+### Verified upstream Android integration surface
+
+- Upstream documents a dedicated Go mobile package at `core/mobile`, compiled into an Android AAR with `gomobile bind -target=android -androidapi 24 -o ../app/android/app/libs/core.aar ./mobile`. The AAR is generated locally and ignored by upstream Git; it is not a checked-in Maven dependency or a ready-made PlusVpn plugin.
+- The documented API includes `Start(dataDir, on)`, `Stop()`, `Running()`, `IsOn()`, `Connect()`, `SetOn(on)`, `DashboardAddress()`, `ProxyAddress()`, `LastError()`, `NetworkChanged(connected)`, `TunConfig(mtu)`, and `StopTun()`. This is a credible native bridge surface for a Flutter host, but account/challenge/location operations are primarily exposed through the authenticated loopback dashboard API, not as direct mobile-package methods.
+- Upstream Android uses a foreground Android `VpnService` (`CoreService`) and a native `hev-socks5-tunnel` library to bridge TUN packets to the core's local SOCKS5 proxy. It excludes the app's own traffic to prevent a proxy loop. Therefore full-device routing requires integrating both the Go AAR and the upstream service/TUN/tun2socks lifecycle; embedding only the Go AAR or starting only its proxy does not deliver a full-device VPN.
+- The local dashboard API uses a per-install local token and is intended for loopback. Account sign-in challenges and account management should be implemented as an authenticated API client/state machine, not by scraping UI or collecting passwords in PlusVpn storage.
+- The latest upstream release page currently lists Arman VPN 1.0.24 (2026-12-09) and Android APK assets with checksums. Those APKs are complete apps and are not reusable core libraries; the release APK hash cannot substitute for a checksum of the generated AAR or its source inputs.
+- Upstream documentation describes the service's network constraints: only specified TCP/UDP ports are carried by Mozilla's proxy, and other destinations can be refused/dropped. PlusVpn must disclose these restrictions and test fail-closed routing rather than claim unrestricted internet access.
+
+### PlusVpn-specific blockers confirmed
+
+- PlusVpn Android manifest currently grants only Internet permission and registers a bare Flutter `MainActivity`; it has no VPN service declaration, foreground-service permissions, or Firefox core lifecycle.
+- PlusVpn currently initializes sing-box as its existing tunnel runtime. Adding Arman VPN's own `VpnService` without coordination would create competing tunnel ownership and risk breaking the current sing-box connection/profile flow.
+- The PlusVpn Android Gradle project uses Flutter's NDK version and does not currently configure the upstream native C tun2socks build, Go/gomobile toolchain, generated AAR, native service, or ABI packaging.
+- The Flutter app already depends on `flutter_secure_storage` for profile content. This does not automatically make it an appropriate credential store for the upstream core; account data should remain in the core's own protected app-private directory and be controlled through the documented core API.
+
+### Implementation decision (not a fake completion)
+
+The next implementation must be a coordinated single-tunnel architecture: add and pin the upstream core source, reproducibly build its mobile AAR and native tun2socks library in CI, port/adapt its Android VPN service into PlusVpn's lifecycle (or deliberately switch the selected engine while disconnected), add the authenticated loopback dashboard adapter and Flutter account/challenge UI, then test on-device. Until these pieces are merged and tested, the Firefox VPN tile must remain explicitly informational and no account-ready/connected status may be fabricated.
+
+### Validation status
+
+- Source/API/release/documentation review: completed for this pass.
+- PlusVpn code changes for native core integration, account UI, or tunnel adapter: not yet implemented in this pass.
+- Android CI build, Mozilla account sign-in, real traffic test, leak/fail-closed test, and update-over-existing-install test: not run in this pass.
+- Mozilla VPN product/runtime integration: still separate and not unlocked by Firefox-account authentication.
