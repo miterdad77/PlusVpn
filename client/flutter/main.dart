@@ -10,6 +10,7 @@ import 'package:yaml/yaml.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sing_box/sing_box.dart';
+import 'vpn_engine/vpn_engine_registry.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1595,9 +1596,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _vpnHubTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _sectionHeader(Icons.hub_outlined, tr('VPN Hub', 'مرکز سرویس‌ها'),
-      tr('Cloudflare WARP and Mozilla VPN', 'Cloudflare WARP و Mozilla VPN')),
+    _sectionHeader(Icons.hub_outlined, tr('VPN Hub', 'مرکز موتورهای VPN'),
+      tr('Multi-engine protocol hub · real capability status', 'مرکز چندموتوره پروتکل‌ها · وضعیت واقعی قابلیت‌ها')),
     const SizedBox(height: 16),
+    _vpnHubEngineCatalog(),
+    const SizedBox(height: 14),
     panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(15)),
@@ -1605,11 +1608,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Cloudflare WARP', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text(tr('Use WARP through a compatible sing-box profile', 'استفاده از WARP با پروفایل سازگار sing-box'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          Text(tr('Service integration / sing-box profile', 'یکپارچه‌سازی سرویس / پروفایل sing-box'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
         ])),
       ]),
       const SizedBox(height: 12),
-      Text(tr('PlusVPN does not register a WARP account automatically in this build. Import a WARP/sing-box configuration containing its credentials and endpoint to use it through the current VPN engine.', 'در این نسخه ثبت خودکار حساب WARP انجام نمی‌شود. برای استفاده از WARP داخل موتور VPN، کانفیگ سازگار sing-box شامل اطلاعات حساب و endpoint را وارد کنید.'),
+      Text(tr('Native WARP account registration and a dedicated MASQUE engine are not implemented. WARP may run only when a valid compatible sing-box profile is imported and supported by the active core.', 'ثبت خودکار حساب WARP و موتور اختصاصی MASQUE پیاده‌سازی نشده است. WARP فقط در صورت واردکردن پروفایل معتبر و سازگار sing-box و پشتیبانی هسته قابل اجراست.'),
         style: const TextStyle(fontSize: 12, height: 1.4)),
       const SizedBox(height: 12),
       Row(children: [
@@ -1628,21 +1631,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Mozilla VPN', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text(tr('Official Mozilla VPN app', 'اپلیکیشن رسمی Mozilla VPN'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          Text(tr('External official service · not a PlusVPN engine', 'سرویس رسمی خارجی · موتور داخلی PlusVPN نیست'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
         ])),
       ]),
       const SizedBox(height: 12),
-      Text(tr('Mozilla VPN uses its own account and app. Android allows only one system VPN tunnel at a time, so it cannot run simultaneously with PlusVPN’s sing-box tunnel. This button opens the official Android app listing; install and connect there separately.', 'Mozilla VPN به حساب و اپ رسمی خودش نیاز دارد. اندروید در هر لحظه فقط یک تونل VPN سیستمی را فعال می‌کند، بنابراین هم‌زمان با sing-box در PlusVPN اجرا نمی‌شود. این دکمه صفحه رسمی اپ اندروید را باز می‌کند؛ نصب و اتصال باید جداگانه در اپ انجام شود.'),
+      Text(tr('Mozilla VPN requires its own account and app. Android allows one system VPN tunnel at a time; it cannot run simultaneously with PlusVPN’s sing-box tunnel. This entry is an external service shortcut, not an internal protocol adapter.', 'Mozilla VPN حساب و اپ رسمی خودش را می‌خواهد. اندروید هم‌زمان فقط یک تونل VPN سیستمی دارد و کنار sing-box PlusVPN اجرا نمی‌شود. این مورد میانبر سرویس خارجی است، نه آداپتور پروتکل داخلی.'),
         style: const TextStyle(fontSize: 12, height: 1.4)),
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, child: FilledButton.icon(
         onPressed: () => _openExternal('https://play.google.com/store/apps/details?id=org.mozilla.firefox.vpn'),
         icon: const Icon(Icons.shop_outlined), label: Text(tr('Get Mozilla VPN', 'دریافت Mozilla VPN')))),
     ])),
+    const SizedBox(height: 14),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.public, tr('Firefox VPN', 'Firefox VPN')),
+      const SizedBox(height: 8),
+      Text(tr('Firefox browser-level VPN/proxy functionality is distinct from Mozilla VPN device-wide service. No native Firefox browser tunnel control or full-device engine is currently integrated here.', 'قابلیت VPN/پروکسی در سطح مرورگر Firefox با سرویس تمام‌دستگاهی Mozilla VPN متفاوت است. کنترل تونل مرورگر یا موتور تمام‌دستگاهی Firefox در این برنامه یکپارچه نشده است.'),
+        style: const TextStyle(fontSize: 12, height: 1.4)),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(onPressed: () => _openExternal('https://www.mozilla.org/firefox/'),
+        icon: const Icon(Icons.open_in_new), label: Text(tr('Firefox official site', 'وب‌سایت رسمی Firefox'))),
+    ])),
     const SizedBox(height: 10),
-    Text(tr('These services are shown separately and are not falsely marked as connected. Connection status is managed by their own engine/app.', 'وضعیت اتصال این سرویس‌ها جداگانه مدیریت می‌شود و تا زمانی که واقعاً متصل نشده‌اند، در PlusVPN متصل نمایش داده نمی‌شوند.'),
+    Text(tr('Protocol recognition, valid configuration, engine availability, and a real connected tunnel are separate states. Hub never marks an adapter-required protocol as connected.', 'شناسایی پروتکل، کانفیگ معتبر، آماده‌بودن موتور و تونل واقعاً متصل چهار وضعیت جدا هستند. Hub پروتکل نیازمند آداپتور را متصل نمایش نمی‌دهد.'),
       style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
   ]);
+
+  Widget _vpnHubEngineCatalog() {
+    final catalog = <({String name, String detail, bool ready, String protocol})>[
+      (name: 'sing-box', detail: tr('Integrated engine · JSON/YAML profiles', 'موتور یکپارچه · پروفایل JSON/YAML'), ready: true, protocol: 'sing-box'),
+      (name: 'WireGuard', detail: tr('Recognized · native adapter/config bridge required', 'شناسایی می‌شود · آداپتور بومی/تبدیل کانفیگ لازم است'), ready: false, protocol: 'WireGuard'),
+      (name: 'VMess / VLESS / Trojan / Shadowsocks', detail: tr('URI recognized · conversion and adapter validation required', 'URI شناسایی می‌شود · تبدیل و اعتبارسنجی آداپتور لازم است'), ready: false, protocol: 'Proxy URI'),
+      (name: 'ShadowsocksR (SSR)', detail: tr('Import recognized · dedicated engine required', 'ورود شناسایی می‌شود · موتور اختصاصی لازم است'), ready: false, protocol: 'SSR'),
+      (name: 'SSTP', detail: tr('Protocol recognized · native engine not integrated', 'پروتکل شناسایی می‌شود · موتور بومی یکپارچه نیست'), ready: false, protocol: 'SSTP'),
+      (name: 'SoftEther VPN', detail: tr('Protocol recognized · native engine not integrated', 'پروتکل شناسایی می‌شود · موتور بومی یکپارچه نیست'), ready: false, protocol: 'SoftEther'),
+      (name: 'L2TP / IPsec', detail: tr('Protocol recognized · Android engine/platform validation required', 'پروتکل شناسایی می‌شود · موتور و محدودیت‌های Android نیازمند بررسی است'), ready: false, protocol: 'L2TP/IPsec'),
+      (name: 'Hysteria / Hysteria 2 / TUIC', detail: tr('URI recognized · core-version and conversion validation required', 'URI شناسایی می‌شود · نسخه هسته و تبدیل نیازمند اعتبارسنجی است'), ready: false, protocol: 'Modern proxy'),
+    ];
+    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.memory_outlined, tr('Engine registry & execution readiness', 'رجیستری موتور و آمادگی اجرا')),
+      const SizedBox(height: 10),
+      for (final engine in catalog) Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(engine.ready ? Icons.check_circle : Icons.build_circle_outlined, color: engine.ready ? const Color(0xFF16A765) : const Color(0xFFB7791F), size: 20),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(engine.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            Text(engine.detail, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          ])),
+          Text(engine.ready ? tr('Integrated', 'یکپارچه') : tr('Adapter needed', 'آداپتور لازم'), style: TextStyle(fontSize: 10, color: engine.ready ? const Color(0xFF16A765) : const Color(0xFFB7791F))),
+        ]),
+      ),
+      const Divider(height: 18),
+      Text(tr('Import a profile to inspect/manage it. This catalog is a capability declaration, not a claim that every listed protocol has a working tunnel implementation.', 'برای بررسی و مدیریت، پروفایل وارد کنید. این فهرست وضعیت قابلیت‌ها را اعلام می‌کند و ادعای وجود تونل اجرایی برای همه پروتکل‌ها نیست.'),
+        style: const TextStyle(fontSize: 11, color: Colors.blueGrey, height: 1.4)),
+      const SizedBox(height: 10),
+      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _showAddProfileOptions,
+        icon: const Icon(Icons.file_upload_outlined), label: Text(tr('Import / inspect profile', 'وارد کردن و بررسی پروفایل')))),
+    ]));
+  }
 
   Widget _sectionHeader(IconData icon, String title, String subtitle) =>
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
