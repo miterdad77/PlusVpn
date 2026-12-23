@@ -431,7 +431,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final uri = Uri.tryParse(line);
         var name = uri?.fragment.isNotEmpty == true
             ? Uri.decodeComponent(uri!.fragment)
-            : '${uri?.scheme.toUpperCase() ?? 'Proxy'} ${uri?.host ?? ''}'.trim();
+            : "${uri?.scheme.toUpperCase() ?? 'Proxy'} ${uri?.host ?? ''}".trim();
         var host = uri?.host ?? '';
         var port = uri?.hasPort == true ? uri!.port.toString() : '';
         if ((uri?.scheme.toLowerCase() == 'vmess') && host.isEmpty) {
@@ -814,8 +814,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (result.success) {
         setState(() => config['ping'] = '${result.ping} ms');
         showPlusVpnMessage(tr(
-          '${tcp ? 'TCP' : 'Proxy'} ping: ${result.ping} ms',
-          'پینگ ${tcp ? 'TCP' : 'پروکسی'}: ${result.ping} میلی‌ثانیه',
+          "${tcp ? 'TCP' : 'Proxy'} ping: ${result.ping} ms",
+          "پینگ ${tcp ? 'TCP' : 'پروکسی'}: ${result.ping} میلی‌ثانیه",
         ));
       } else {
         setState(() => config['ping'] = tr('Failed', 'ناموفق'));
