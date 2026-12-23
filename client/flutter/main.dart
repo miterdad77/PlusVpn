@@ -30,8 +30,96 @@ class PlusVpnApp extends StatelessWidget {
     theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF526DDB)), scaffoldBackgroundColor: const Color(0xFFF3F5FF)),
     supportedLocales: const [Locale('en'), Locale('fa')],
     localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-    home: const DashboardScreen(),
+    home: const StartupSplashScreen(),
   );
+}
+
+class StartupSplashScreen extends StatefulWidget {
+  const StartupSplashScreen({super.key});
+
+  @override
+  State<StartupSplashScreen> createState() => _StartupSplashScreenState();
+}
+
+class _StartupSplashScreenState extends State<StartupSplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const DashboardScreen()),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const logoSide = 176.0;
+    const baseStyle = TextStyle(
+      fontSize: 25,
+      fontWeight: FontWeight.w800,
+      color: Color(0xFFED1844),
+      letterSpacing: 0,
+    );
+    final measurement = TextPainter(
+      text: const TextSpan(text: 'PlusVPN', style: baseStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final exactLetterSpacing = (logoSide - measurement.width) / 6;
+
+    return const Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: _SplashBrandLockup(),
+      ),
+    );
+  }
+}
+
+class _SplashBrandLockup extends StatelessWidget {
+  const _SplashBrandLockup();
+
+  @override
+  Widget build(BuildContext context) {
+    const logoSide = 176.0;
+    const baseStyle = TextStyle(
+      fontSize: 25,
+      fontWeight: FontWeight.w800,
+      color: Color(0xFFED1844),
+      letterSpacing: 0,
+    );
+    final measurement = TextPainter(
+      text: const TextSpan(text: 'PlusVPN', style: baseStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final exactLetterSpacing = (logoSide - measurement.width) / 6;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          'assets/plusvpn_logo.png',
+          width: logoSide,
+          height: logoSide,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: logoSide,
+          child: Text(
+            'PlusVPN',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            softWrap: false,
+            style: baseStyle.copyWith(letterSpacing: exactLetterSpacing),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class DashboardScreen extends StatefulWidget {
