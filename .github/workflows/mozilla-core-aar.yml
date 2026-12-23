@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir -p ../app/android/app/libs
           gomobile bind -target=android -androidapi 24 -o ../app/android/app/libs/core.aar ./mobile
-          sha256sum ../app/android/app/libs/core.aar | tee ../../../core-aar-sha256.txt
+          sha256sum ../app/android/app/libs/core.aar | tee ../../core-aar-sha256.txt
 
       - name: Upload generated core AAR and provenance checksum
         uses: actions/upload-artifact@v4
