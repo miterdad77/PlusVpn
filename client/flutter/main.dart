@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:yaml/yaml.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 void main() => runApp(const PlusVpnApp());
 
@@ -36,6 +38,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _tunnelStateKnown = false;
   int _activeTab = 0;
   final List<Map<String, String>> _runtimeLogs = [];
+  static const FlutterSecureStorage _secureStore = FlutterSecureStorage();
+  static const String _profileSecretKey = 'plusvpn.profile.content.v1';
+  static const String _profileMetaKey = 'plusvpn.profile.metadata.v1';
+  static const String _languageKey = 'plusvpn.language.persian';
+  bool _storageReady = false;
+
+  Future<void> _restoreLocalData() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final savedLanguage = preferences.getBool(_languageKey);
+      final metadataText = preferences.getString(_profileMetaKey);
+      final profileText = await _secureStore.read(key: _profileSecretKey);
+      if (!mounted) return;
+      setState(() {
+        if (savedLanguage != null) persian = savedLanguage;
+        if (metadataText != null && profileText != null && profileText.isNotEmpty) {
+          final metadata = jsonDecode(metadataText);
+          if (metadata is Map) {
+            selectedProfile = (metadata['name'] as String?) ?? 'Saved profile';
+            _profileFormat = (metadata['format'] as String?) ?? 'yaml';
+            _profileContent = profileText;
+            hasProfile = _validateProfile(profileText, _profileFormat);
+            if (hasProfile) _refreshConfigurations(profileText, _profileFormat);
+          }
+        }
+        if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected';
+        _storageReady = true;
+      });
+      _recordLog('INFO', 'Local preferences and saved profile restored');
+    } catch (error) {
+      if (mounted) {
+        setState(() => _storageReady = true);
+        _recordLog('ERROR', 'Could not restore local profile data: $error');
+        showPlusVpnMessage(tr('Could not load saved profile data', 'بازیابی اطلاعات پروفایل ذخیره‌شده ممکن نشد'));
+      }
+    }
+  }
+
+  Future<void> _persistProfile() async {
+    try {
+      if (!hasProfile || _profileContent == null) {
+        await _secureStore.delete(key: _profileSecretKey);
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.remove(_profileMetaKey);
+        return;
+      }
+      await _secureStore.write(key: _profileSecretKey, value: _profileContent);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(_profileMetaKey, jsonEncode({'name': selectedProfile, 'format': _profileFormat}));
+    } catch (error) {
+      _recordLog('ERROR', 'Could not persist profile securely: $error');
+      if (mounted) showPlusVpnMessage(tr('Profile changed but secure saving failed', 'پروفایل تغییر کرد اما ذخیره امن ناموفق بود'));
+    }
+  }
+
+  Future<void> _persistLanguage() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool(_languageKey, persian);
+    } catch (error) {
+      _recordLog('ERROR', 'Could not save language preference: $error');
+    }
+  }
   void _recordLog(String level, String message) {
     _runtimeLogs.insert(0, {'time': DateTime.now().toIso8601String(), 'level': level, 'message': message});
     if (_runtimeLogs.length > 500) _runtimeLogs.removeLast();
@@ -52,6 +117,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreLocalData();
     _tunnelSubscription = _tunnelEvents.receiveBroadcastStream().listen(
       _handleTunnelEvent,
       onError: (Object error) {
@@ -288,6 +354,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final value = renamed?.trim();
     if (value != null && value.isNotEmpty && mounted) {
       setState(() => selectedProfile = value);
+      await _persistProfile();
       showPlusVpnMessage(tr('Profile name updated', 'نام پروفایل تغییر کرد'));
     }
     controller.dispose();
@@ -357,6 +424,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _profileContent = edited;
       _refreshConfigurations(edited, _profileFormat);
     });
+    await _persistProfile();
     showPlusVpnMessage(tr('Profile content updated', 'محتوای پروفایل به‌روزرسانی شد'));
   }
 
@@ -388,6 +456,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _configurations = [];
         _selectedConfigurationIndex = 0;
       });
+      await _persistProfile();
       showPlusVpnMessage(tr('Profile removed from the current view', 'پروفایل از فهرست فعلی حذف شد'));
     }
   }
@@ -654,6 +723,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _profileFormat = format;
       _refreshConfigurations(content, format);
     });
+    await _persistProfile();
     showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
   }
 
@@ -738,7 +808,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     child: Scaffold(
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
       if (_activeTab == 0) ...[
-      Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }), child: Text(persian ? 'English' : 'فارسی'))),
+      Align(alignment: Alignment.topRight, child: TextButton(onPressed: () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, child: Text(persian ? 'English' : 'فارسی'))),
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
           pill(
