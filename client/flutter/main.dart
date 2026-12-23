@@ -1900,6 +1900,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final proxyDomainsController = TextEditingController(text: rules.proxyDomains.join('; '));
       final bypassDomainsController = TextEditingController(text: rules.bypassDomains.join('; '));
       final bypassSubnetsController = TextEditingController(text: rules.bypassSubnets.join('; '));
+      final proxySubnetsController = TextEditingController(text: rules.proxySubnets.join('; '));
       var blockAds = rules.blockAds;
       var bypassLan = rules.bypassLan;
       var mode = rules.mode;
@@ -1933,6 +1934,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 TextField(controller: bypassSubnetsController, minLines: 1, maxLines: 2,
                   decoration: const InputDecoration(hintText: '192.168.1.0/24; 10.0.0.0/8', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
+                Text(tr('Subnets always routed through VPN', 'زیرشبکه‌هایی که همیشه از VPN عبور می‌کنند')),
+                const SizedBox(height: 6),
+                TextField(controller: proxySubnetsController, minLines: 1, maxLines: 2,
+                  decoration: const InputDecoration(hintText: '203.0.113.0/24', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<SingBoxRoutingMode>(
                   value: mode,
                   decoration: InputDecoration(labelText: tr('Routing mode', 'حالت مسیریابی')),
@@ -1962,6 +1968,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     proxyDomains: splitValues(proxyDomainsController.text),
                     bypassDomains: splitValues(bypassDomainsController.text),
                     bypassSubnets: splitValues(bypassSubnetsController.text),
+                    proxySubnets: splitValues(proxySubnetsController.text),
                     mode: mode,
                     bypassLan: bypassLan,
                     blockAds: blockAds,
@@ -1980,6 +1987,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       proxyDomainsController.dispose();
       bypassDomainsController.dispose();
       bypassSubnetsController.dispose();
+      proxySubnetsController.dispose();
     } catch (error) {
       showPlusVpnMessage(tr('Could not load routing settings: ', 'بارگیری تنظیمات مسیریابی ممکن نشد: ') + error.toString());
     }
