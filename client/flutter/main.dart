@@ -853,7 +853,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           : uri.path.toLowerCase().endsWith('.conf') ? 'conf' : 'yaml';
       if (!_validateProfile(content, format)) {
         try {
-          final decodedBytes = base64.decode(content.replaceAll(RegExp(r'\\s+'), ''));
+          final decodedBytes = base64.decode(content.replaceAll(RegExp(r'\s+'), ''));
           final decodedContent = utf8.decode(decodedBytes).trim();
           final decodedFormat = decodedContent.startsWith('[Interface]') ? 'conf'
               : decodedContent.startsWith('{') ? 'json' : 'yaml';
