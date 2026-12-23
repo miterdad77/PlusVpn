@@ -712,52 +712,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Center(child: Text(tr('No matching proxies', 'پروکسی مطابق جست‌وجو پیدا نشد'), style: const TextStyle(color: Colors.blueGrey))),
           ),
-        for (var i = 0; i < _configurations.length; i++)
-          if (_configurations[i]['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) || (_configurations[i]['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase()))
-          InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => setState(() => _selectedConfigurationIndex = i),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 5),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: i == _selectedConfigurationIndex ? const Color(0xFFE9ECFF) : const Color(0xFFF7F8FD),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : const Color(0xFFEDEFF7)),
-              ),
-              child: Row(children: [
-                CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 48, height: 31),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(_configurations[i]['country'] ?? tr('Country not specified','کشور مشخص نشده'),
-                    style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
-                ])),
-                PopupMenuButton<int>(
-                  tooltip: tr('Configuration actions', 'عملیات کانفیگ'),
-                  icon: const Icon(Icons.more_vert, color: Color(0xFF526DDB)),
-                  onSelected: (action) {
-                    _handleConfigurationAction(i, action);
-                  },
-                  itemBuilder: (context) => [
-                    _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
-                    _profileMenuItem(1, Icons.qr_code, 'اشتراک با QR', 'Share via QR'),
-                    _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
-                    _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
-                    _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-                    _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
-                    _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
-                    _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
-                    _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
-                    _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
-                  ],
-                ),
-                if (i == _selectedConfigurationIndex)
-                  const Icon(Icons.check_circle, color: Color(0xFF526DDB)),
-              ]),
+        Builder(builder: (context) {
+          final query = _proxySearch.trim().toLowerCase();
+          final visible = List<int>.generate(_configurations.length, (i) => i).where((i) =>
+            _configurations[i]['name']!.toLowerCase().contains(query) ||
+            (_configurations[i]['country'] ?? '').toLowerCase().contains(query)).toList();
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visible.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10,
+              childAspectRatio: 1.48,
             ),
-          ),
+            itemBuilder: (context, tile) {
+              final i = visible[tile];
+              final selected = i == _selectedConfigurationIndex;
+              return InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => setState(() => _selectedConfigurationIndex = i),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFFF9E8EB) : const Color(0xFFF5E9EA),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: selected ? const Color(0xFFED1844) : const Color(0xFFEFE1E4)),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+                      if (selected) const Icon(Icons.check_circle, color: Color(0xFFED1844), size: 20),
+                      PopupMenuButton<int>(
+                        padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 48),
+                        iconSize: 20, icon: const Icon(Icons.more_vert, color: Color(0xFF5B4147)),
+                        onSelected: (action) => _handleConfigurationAction(i, action),
+                        itemBuilder: (context) => [
+                          _profileMenuItem(0, Icons.share, 'اشتراک‌گذاری', 'Share'),
+                          _profileMenuItem(1, Icons.qr_code, 'اشتراک با QR', 'Share via QR'),
+                          _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
+                          _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
+                          _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
+                          _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to group'),
+                          _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+                          _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
+                          _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
+                          _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
+                        ],
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text(_configurations[i]['country'] ?? tr('Country unknown', 'کشور نامشخص'),
+                      style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                    const Spacer(),
+                    Row(children: [
+                      Expanded(child: Text(tr('Ping', 'پینگ'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
+                      const Text('— ms', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.blueGrey)),
+                      IconButton(
+                        tooltip: tr('Test ping', 'تست پینگ'),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                        icon: const Icon(Icons.bolt, color: Color(0xFFED1844), size: 20),
+                        onPressed: () => showPlusVpnMessage(tr(
+                          'Ping requires the native proxy engine; no latency value is fabricated.',
+                          'پینگ به موتور بومی پروکسی نیاز دارد؛ عدد تأخیر ساختگی نمایش داده نمی‌شود.')),
+                      ),
+                    ]),
+                  ]),
+                ),
+              );
+            },
+          );
+        }),
       ])),
     const SizedBox(height: 16),
     panel(Row(children: [
