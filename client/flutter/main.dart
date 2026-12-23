@@ -798,7 +798,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
-  Widget speedCard(IconData icon, String text, {bool red = false}) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: red ? Colors.redAccent : Colors.indigo), Text(text), const Text('0 B/s', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)), const Text('Total 0 B')]));
+  Widget speedCard(IconData icon, String text, {bool red = false}) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(icon, color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB), size: 20),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
+      ]),
+      const SizedBox(height: 8),
+      const Text('0 B/s', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+      const Text('Total 0 B', style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
+      const SizedBox(height: 4),
+      SizedBox(height: 42, width: double.infinity,
+        child: CustomPaint(painter: TrafficSparklinePainter(
+          color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB),
+        ))),
+    ]),
+  );
   Widget mode(String text, IconData icon, bool active) => Expanded(child: Container(margin: const EdgeInsets.symmetric(horizontal: 3), padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: active ? const Color(0xFF526DDB) : const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)), child: Column(children: [Icon(icon, color: active ? Colors.white : Colors.indigo), Text(text, style: TextStyle(color: active ? Colors.white : Colors.black87, fontWeight: FontWeight.w600))])));
   Widget count(String n, String label) => Column(children: [Text(n, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Text(label)]);
   Widget nav(IconData icon, String label, int index) {
@@ -882,4 +900,29 @@ class CountryFlag extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Text(emoji, style: TextStyle(fontSize: height * .78, height: 1), textAlign: TextAlign.center),
   );
+}
+
+
+class TrafficSparklinePainter extends CustomPainter {
+  TrafficSparklinePainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Until native tunnel traffic counters are integrated, render a neutral
+    // baseline instead of inventing fluctuating network-speed measurements.
+    final baseline = size.height - 5;
+    final line = Paint()
+      ..color = color.withOpacity(.55)
+      ..strokeWidth = 2.2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final path = Path()
+      ..moveTo(0, baseline)
+      ..lineTo(size.width, baseline);
+    canvas.drawPath(path, line);
+  }
+
+  @override
+  bool shouldRepaint(covariant TrafficSparklinePainter oldDelegate) => oldDelegate.color != color;
 }
