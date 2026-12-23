@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plusvpn/main.dart';
+import '../main.dart';
 
 void main() {
   testWidgets('PlusVPN dashboard and navigation render', (tester) async {
