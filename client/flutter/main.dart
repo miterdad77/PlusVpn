@@ -1897,6 +1897,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final rules = await SingBox.instance.getRoutingRules();
       final dnsController = TextEditingController(text: rules.dnsServers.join('; '));
+      final proxyDomainsController = TextEditingController(text: rules.proxyDomains.join('; '));
+      final bypassDomainsController = TextEditingController(text: rules.bypassDomains.join('; '));
+      final bypassSubnetsController = TextEditingController(text: rules.bypassSubnets.join('; '));
       var blockAds = rules.blockAds;
       var bypassLan = rules.bypassLan;
       var mode = rules.mode;
@@ -1913,7 +1916,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(tr('DNS servers (separate with semicolons)', 'سرورهای DNS (با نقطه‌ویرگول جدا کنید)')),
                 const SizedBox(height: 8),
                 TextField(controller: dnsController, minLines: 2, maxLines: 4,
-                  decoration: const InputDecoration(hintText: 'tls://1.1.1.1\nhttps://dns.google/dns-query', border: OutlineInputBorder())),
+                  decoration: const InputDecoration(hintText: 'tls://1.1.1.1; https://dns.google/dns-query', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                Text(tr('Domains always routed through VPN', 'دامنه‌هایی که همیشه از VPN عبور می‌کنند')),
+                const SizedBox(height: 6),
+                TextField(controller: proxyDomainsController, minLines: 1, maxLines: 3,
+                  decoration: const InputDecoration(hintText: 'example.com; *.example.org', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                Text(tr('Domains bypassing VPN', 'دامنه‌هایی که VPN را دور می‌زنند')),
+                const SizedBox(height: 6),
+                TextField(controller: bypassDomainsController, minLines: 1, maxLines: 3,
+                  decoration: const InputDecoration(hintText: 'local.example; intranet.local', border: OutlineInputBorder())),
+                const SizedBox(height: 12),
+                Text(tr('Local subnets bypassing VPN', 'زیرشبکه‌های محلی خارج از VPN')),
+                const SizedBox(height: 6),
+                TextField(controller: bypassSubnetsController, minLines: 1, maxLines: 2,
+                  decoration: const InputDecoration(hintText: '192.168.1.0/24; 10.0.0.0/8', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<SingBoxRoutingMode>(
                   value: mode,
@@ -1931,9 +1949,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
-                final servers = dnsController.text.split(';').map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+                List<String> splitValues(String value) => value
+                    .split(RegExp(r'[;,\\n]+'))
+                    .map((item) => item.trim())
+                    .where((item) => item.isNotEmpty)
+                    .toSet()
+                    .toList();
+                final servers = splitValues(dnsController.text);
                 try {
-                  await SingBox.instance.saveRoutingRules(rules.copyWith(dnsServers: servers, mode: mode, bypassLan: bypassLan, blockAds: blockAds));
+                  await SingBox.instance.saveRoutingRules(rules.copyWith(
+                    dnsServers: servers,
+                    proxyDomains: splitValues(proxyDomainsController.text),
+                    bypassDomains: splitValues(bypassDomainsController.text),
+                    bypassSubnets: splitValues(bypassSubnetsController.text),
+                    mode: mode,
+                    bypassLan: bypassLan,
+                    blockAds: blockAds,
+                  ));
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
                   showPlusVpnMessage(tr('DNS and routing settings saved', 'تنظیمات DNS و مسیریابی ذخیره شد'));
                 } catch (error) {
@@ -1945,6 +1977,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       );
       dnsController.dispose();
+      proxyDomainsController.dispose();
+      bypassDomainsController.dispose();
+      bypassSubnetsController.dispose();
     } catch (error) {
       showPlusVpnMessage(tr('Could not load routing settings: ', 'بارگیری تنظیمات مسیریابی ممکن نشد: ') + error.toString());
     }
