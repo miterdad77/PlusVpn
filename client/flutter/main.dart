@@ -999,8 +999,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   void _showLogsDialog() {
+    var filter = 0;
     showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) {
-      var filter = 0;
       return AlertDialog(
         title: Text(tr('Application logs', 'گزارش‌های برنامه')),
         content: SizedBox(width: 440, height: 360, child: Column(children: [
