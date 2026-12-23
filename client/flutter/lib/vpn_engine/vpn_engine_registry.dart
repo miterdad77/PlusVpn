@@ -5,12 +5,23 @@
 /// Android engine adapter is available; UI must show that distinction.
 enum VpnProtocol {
   singBox,
+  vless,
+  vmess,
+  trojan,
+  shadowsocks,
+  shadowsocksR,
+  hysteria,
+  hysteria2,
+  tuic,
   wireGuard,
   sstp,
   softEther,
   l2tpIpsec,
   unknown,
 }
+
+/// External VPN products are integrations, not sing-box protocol engines.
+enum VpnServiceIntegration { firefoxVpn, mozillaVpn, cloudflareWarp }
 
 enum EngineAvailability {
   integrated,
@@ -98,8 +109,25 @@ class VpnEngineRegistry {
       return _descriptor(VpnProtocol.l2tpIpsec, 'l2tp-ipsec-native',
           EngineAvailability.adapterRequired, 'L2TP/IPsec', format);
     }
-    if (format == 'json' || format == 'yaml' || format == 'subscription' ||
-        format == 'links') {
+    // URI schemes classify imports only; they are not connectable without
+    // conversion to a supported sing-box config or a dedicated adapter.
+    final scheme = RegExp(r'^([a-z0-9+.-]+)://').firstMatch(lower)?.group(1);
+    final linkProtocol = switch (scheme) {
+      'vless' => VpnProtocol.vless,
+      'vmess' => VpnProtocol.vmess,
+      'trojan' => VpnProtocol.trojan,
+      'ss' => VpnProtocol.shadowsocks,
+      'ssr' => VpnProtocol.shadowsocksR,
+      'hysteria' => VpnProtocol.hysteria,
+      'hysteria2' || 'hy2' => VpnProtocol.hysteria2,
+      'tuic' => VpnProtocol.tuic,
+      _ => null,
+    };
+    if (linkProtocol != null) {
+      return _descriptor(linkProtocol, 'sing-box-import',
+          EngineAvailability.adapterRequired, linkProtocol.name, format);
+    }
+    if (format == 'json' || format == 'yaml') {
       return _descriptor(VpnProtocol.singBox, 'sing-box',
           EngineAvailability.integrated, 'sing-box proxy profile', format);
     }
