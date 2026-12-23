@@ -1207,7 +1207,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Re-importing identical content selects the existing saved profile.
     // Different content always gets its own record, even when filenames or
     // subscription names are identical.
-    final normalizedLinks = _normalizeShareLinkSubscription(content);\n    if (normalizedLinks != null) {\n      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';\n    }\n    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
+    final normalizedLinks = _normalizeShareLinkSubscription(content);
+    if (normalizedLinks != null) {\n      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';\n    }\n    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
     var uniqueName = existing?['name'] ?? baseName;
     if (existing == null) {
