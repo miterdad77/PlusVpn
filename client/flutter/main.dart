@@ -741,8 +741,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }), child: Text(persian ? 'English' : 'فارسی'))),
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
         Positioned(top: 18, left: 12, right: 12, child: Row(children: [
-          const Expanded(child: Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-          pill(tr('Home','خانه')), const SizedBox(width: 8), pill(
+          pill(
             tr(
               !_tunnelStateKnown ? 'Checking' : connected ? 'Connected' : 'Disconnected',
               !_tunnelStateKnown ? 'در حال بررسی' : connected ? 'متصل' : 'قطع',
@@ -751,6 +750,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? const Color(0xFFE8A23A)
                 : connected ? const Color(0xFF16A765) : const Color(0xFF8A94A6),
           ),
+          const SizedBox(width: 8),
+          pill(tr('Home','خانه')),
+          const Spacer(),
+          const Text('2.147.162.191', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         ])),
         Positioned(left: 105, top: 105, child: Opacity(
           opacity: .43,
