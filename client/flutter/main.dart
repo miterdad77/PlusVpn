@@ -332,7 +332,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
   String _proxySearch = '';
-  String _mozillaCountry = 'DE';
 
   String? get _selectedCountryCode {
     if (_configurations.isEmpty || _selectedConfigurationIndex < 0 ||
@@ -1531,54 +1530,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
       const SizedBox(height: 10),
     ])));
 
-  void _showMozillaTestInfo() {
-    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(tr('Mozilla VPN location test', 'تست مکان موزیلا VPN')),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Text(_flagEmoji(_mozillaCountry), style: const TextStyle(fontSize: 28)), const SizedBox(width: 10), Expanded(child: Text(_mozillaCountry, style: const TextStyle(fontWeight: FontWeight.w800)))]),
-        const SizedBox(height: 12),
-        Text(tr('Bridge’s reference workflow measures location latency from an active Firefox VPN tunnel. Mozilla sign-in, server discovery and native core are not yet integrated in PlusVPN, so no fabricated ping is displayed.', 'در روند Bridge، تأخیر مکان از داخل تونل فعال Firefox VPN سنجیده می‌شود. ورود موزیلا، دریافت سرورها و هسته بومی هنوز در PlusVPN متصل نیست؛ بنابراین عدد پینگ ساختگی نمایش داده نمی‌شود.')),
-        const SizedBox(height: 12),
-        Text(tr('Current state: preview only', 'وضعیت فعلی: پیش‌نمایش رابط'), style: const TextStyle(color: Color(0xFFED1844), fontWeight: FontWeight.w700)),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
-    ));
+  Future<void> _showMozillaTestInfo() async {
+    if (!hasProfile || _profileContent == null || _configurations.isEmpty) {
+      showPlusVpnMessage(tr('Import a profile with proxy servers first', 'ابتدا پروفایلی شامل سرورهای پروکسی وارد کنید'));
+      return;
+    }
+    try {
+      if (_runtimeServerConfigs.length != _configurations.length) {
+        _runtimeServerConfigs = await SingBox.instance.importServerConfigs(_profileContent!);
+      }
+      if (_runtimeServerConfigs.isEmpty) throw const FormatException('No supported proxy servers were imported.');
+      if (mounted) setState(() {
+        for (final config in _configurations) { config['ping'] = tr('Testing…', 'در حال تست…'); }
+      });
+      var tested = 0;
+      await for (final result in SingBox.instance.pingServers(
+        _runtimeServerConfigs,
+        concurrency: 4,
+        timeout: const Duration(seconds: 8),
+      )) {
+        final index = _runtimeServerConfigs.indexWhere((server) => server.id == result.serverId);
+        if (index >= 0 && index < _configurations.length && mounted) {
+          setState(() => _configurations[index]['ping'] =
+              result.success ? '${result.ping} ms' : tr('Failed', 'ناموفق'));
+          tested++;
+        }
+      }
+      if (mounted) showPlusVpnMessage(tr('Tested $tested proxy servers', '$tested سرور پروکسی آزمایش شد'));
+    } catch (error) {
+      _recordLog('ERROR', 'Proxy latency test failed: $error');
+      if (mounted) showPlusVpnMessage(tr('Proxy test failed: $error', 'آزمایش پروکسی ناموفق بود: $error'));
+    }
   }
 
   Future<void> _showMozillaLocations() async {
-    const locations = <Map<String, String>>[
-      {'code':'DE','name':'Germany','fa':'آلمان','city':'Frankfurt'},
-      {'code':'US','name':'United States','fa':'ایالات متحده','city':'New York'},
-      {'code':'GB','name':'United Kingdom','fa':'بریتانیا','city':'London'},
-      {'code':'FR','name':'France','fa':'فرانسه','city':'Paris'},
-      {'code':'NL','name':'Netherlands','fa':'هلند','city':'Amsterdam'},
-      {'code':'CA','name':'Canada','fa':'کانادا','city':'Toronto'},
-      {'code':'CH','name':'Switzerland','fa':'سوئیس','city':'Zurich'},
-      {'code':'SE','name':'Sweden','fa':'سوئد','city':'Stockholm'},
-      {'code':'ES','name':'Spain','fa':'اسپانیا','city':'Madrid'},
-      {'code':'IT','name':'Italy','fa':'ایتالیا','city':'Milan'},
-      {'code':'JP','name':'Japan','fa':'ژاپن','city':'Tokyo'},
-      {'code':'SG','name':'Singapore','fa':'سنگاپور','city':'Singapore'},
-    ];
-    final chosen = await showModalBottomSheet<String>(context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFFFFF9F7), builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .72,
+    if (_configurations.isEmpty) {
+      showPlusVpnMessage(tr('Import a profile to see its servers', 'برای مشاهده سرورها ابتدا پروفایل وارد کنید'));
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFFFF9F7),
+      builder: (ctx) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(ctx).size.height * .72,
         child: Column(children: [
           Padding(padding: const EdgeInsets.all(18), child: Row(children: [
-            Expanded(child: Text(tr('Mozilla VPN locations', 'مکان‌های موزیلا VPN'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            Text(tr('Account required', 'نیازمند حساب'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+            Expanded(child: Text(tr('Imported proxy servers', 'سرورهای پروکسی واردشده'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
           ])),
-          const Divider(height: 1),
-          Expanded(child: ListView.builder(itemCount: locations.length, itemBuilder: (ctx, i) {
-            final item = locations[i];
-            final code = item['code']!;
-            return ListTile(leading: Text(_flagEmoji(code), style: const TextStyle(fontSize: 28)),
-              title: Text(tr(item['name']!, item['fa']!)), subtitle: Text(item['city']!),
-              trailing: code == _mozillaCountry ? const Icon(Icons.check_circle, color: Color(0xFFED1844)) : const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pop(ctx, code));
-          })),
-          Padding(padding: const EdgeInsets.all(14), child: Text(tr('Location list is a UI preview; actual server locations and ping require a signed-in Mozilla account and engine access.', 'این فهرست پیش‌نمایش رابط است؛ مکان‌های واقعی سرور و پینگ به ورود حساب موزیلا و دسترسی موتور نیاز دارند.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
-        ]))));
-    if (chosen != null && mounted) setState(() => _mozillaCountry = chosen);
+          Expanded(child: ListView.separated(
+            itemCount: _configurations.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (_, index) {
+              final config = _configurations[index];
+              return ListTile(
+                leading: CountryFlag(emoji: _flagEmoji(config['country']), width: 42, height: 28),
+                title: Text(config['name'] ?? "Server ${index + 1}"),
+                subtitle: Text([
+                  if (config['host'] != null) config['host']!,
+                  if (config['port'] != null) ":${config['port']}",
+                  config['ping'] ?? '— ms',
+                ].join(' ')),
+                trailing: index == _selectedConfigurationIndex
+                    ? const Icon(Icons.check_circle, color: Color(0xFFED1844)) : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _selectConfiguration(index);
+                },
+              );
+            },
+          )),
+        ]),
+      )),
+    );
   }
 
   Widget _proxiesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1591,19 +1617,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: const Icon(Icons.public, color: Color(0xFFED1844), size: 26)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Mozilla VPN / Firefox VPN', 'موزیلا VPN / فایرفاکس VPN'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-          Text(tr('Account-based locations and endpoint details', 'مکان‌های وابسته به حساب و جزئیات اتصال'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          Text(tr('Imported proxy servers', 'سرورهای پروکسی واردشده'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(tr('Your profile endpoints and server details', 'سرورها و جزئیات پروفایل واردشده'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
         ])),
-        Text(_flagEmoji(_mozillaCountry), style: const TextStyle(fontSize: 27)),
+        Text(_flagEmoji(_selectedCountryCode), style: const TextStyle(fontSize: 27)),
       ]),
       const SizedBox(height: 14),
       Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: _showMozillaLocations, icon: const Icon(Icons.flag_outlined), label: Text(tr('Locations & details', 'کشورها و جزئیات')))),
+        Expanded(child: OutlinedButton.icon(onPressed: _showMozillaLocations, icon: const Icon(Icons.flag_outlined), label: Text(tr('Servers & details', 'سرورها و جزئیات')))),
         const SizedBox(width: 8),
-        Expanded(child: FilledButton.icon(onPressed: () => _showMozillaTestInfo(), icon: const Icon(Icons.network_ping), label: Text(tr('Test locations', 'تست مکان‌ها')))),
+        Expanded(child: FilledButton.icon(onPressed: () => _showMozillaTestInfo(), icon: const Icon(Icons.network_ping), label: Text(tr('Test all servers', 'تست همه سرورها')))),
       ]),
       const SizedBox(height: 8),
-      Text(tr('Inspired by Bridge: account, location, quota and ping testing. Real availability requires Mozilla authentication and native integration.', 'با الهام از Bridge: حساب، مکان، سهمیه و تست پینگ. دسترسی واقعی به احراز هویت موزیلا و یکپارچه‌سازی Native نیاز دارد.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+      Text(tr('Server latency is measured by the sing-box engine. Select any imported server to make it active.', 'تأخیر سرورها با موتور sing-box سنجیده می‌شود. برای فعال‌کردن هر سرور آن را انتخاب کنید.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
     ])),
     const SizedBox(height: 16),
     panel(Row(children: [
@@ -1907,13 +1933,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _toolsGroup(tr('Traffic & diagnostics', 'ترافیک و عیب‌یابی'), [
       _toolTile(Icons.receipt_long, tr('Logs', 'گزارش‌ها'), tr('All events, warnings and errors', 'همه رویدادها، هشدارها و خطاها'), _showLogsDialog),
       _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect connection requests when engine support is available', 'مشاهده درخواست‌های اتصال با پشتیبانی موتور شبکه'), () => _showToolDetails('Requests', 'درخواست‌ها', 'Connection request history and per-request details require the native proxy core.', 'تاریخچه درخواست‌ها و جزئیات هر درخواست به هسته بومی پروکسی نیاز دارد.')),
-      _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Manage routing and geo databases', 'مدیریت منابع مسیریابی و پایگاه‌های Geo'), () => _showToolDetails('Resources', 'منابع', 'GeoIP, GeoSite and rule resources are managed by the proxy engine. PlusVPN will expose update status and manual refresh after engine integration.', 'منابع GeoIP، GeoSite و قوانین توسط موتور پروکسی مدیریت می‌شوند. پس از اتصال موتور، وضعیت و به‌روزرسانی دستی اضافه می‌شود.')),
+      _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Refresh routing rule-sets and inspect update results', 'به‌روزرسانی منابع قوانین مسیریابی و مشاهده نتیجه'), _refreshRuleResources),
       _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Upload, download and session totals', 'آمار ارسال، دریافت و مصرف نشست'), () => _showToolDetails('Traffic usage', 'مصرف ترافیک', 'Live counters and session history need native tunnel traffic statistics; no simulated values are shown.', 'آمار زنده و تاریخچه نشست به شمارنده‌های ترافیک تونل بومی نیاز دارد؛ مقدار شبیه‌سازی‌شده نمایش داده نمی‌شود.')),
     ]),
     _toolsGroup(tr('Core', 'هسته شبکه'), [
       _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Ports, routing, TUN and network behavior', 'پورت‌ها، مسیریابی، TUN و رفتار شبکه'), () => _showToolDetails('Network', 'شبکه', 'Core network settings include mixed/http/socks ports, TUN mode, routing, IPv6 and connection behavior. Changes are UI-only until the native core is connected.', 'تنظیمات شبکه شامل پورت‌های Mixed/HTTP/SOCKS، حالت TUN، مسیریابی، IPv6 و رفتار اتصال است. تغییرات تا اتصال هسته بومی صرفاً رابط کاربری هستند.')),
       _toolTile(Icons.dns, tr('DNS', 'DNS'), tr('DNS mode, servers, fake-IP and rules', 'حالت DNS، سرورها، Fake-IP و قوانین'), _showDnsSettingsDialog),
-      _toolTile(Icons.admin_panel_settings, tr('Access control', 'کنترل دسترسی'), tr('Choose which apps use the VPN', 'انتخاب برنامه‌های عبوری از VPN'), () => _showToolDetails('Access control', 'کنترل دسترسی', 'Android app-level include/exclude routing requires native VPN service and package selection permissions.', 'مسیریابی انتخابی برنامه‌های اندروید به سرویس VPN بومی و مجوز انتخاب بسته‌ها نیاز دارد.')),
+      _toolTile(Icons.admin_panel_settings, tr('Access control', 'کنترل دسترسی'), tr('Choose Android apps routed through the VPN', 'انتخاب برنامه‌های اندرویدی عبوری از VPN'), _showAppAccessControlDialog),
       _toolTile(Icons.devices, tr('Tailscale', 'Tailscale'), tr('Status, devices and inbound options', 'وضعیت، دستگاه‌ها و تنظیمات ورودی'), () => _showToolDetails('Tailscale', 'Tailscale', 'Tailscale status, device list, inbound configuration and integration controls are listed for future native/core integration.', 'وضعیت Tailscale، فهرست دستگاه‌ها، تنظیمات Inbound و کنترل‌های یکپارچه‌سازی برای اتصال موتور در نظر گرفته شده‌اند.')),
     ]),
     _toolsGroup(tr('MITM', 'MITM'), [
@@ -1926,7 +1952,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _toolsGroup(tr('Settings', 'تنظیمات'), [
       _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
       _toolTile(Icons.palette_outlined, tr('Theme', 'پوسته'), tr('PlusVPN color theme', 'پوسته رنگی PlusVPN'), () => _showToolDetails('Theme', 'پوسته', 'PlusVPN currently uses its approved pale rose background, cream cards and red accent palette. Theme presets and persistence can be added later.', 'فعلاً رنگ‌بندی تأییدشده PlusVPN شامل پس‌زمینه صورتی روشن، کارت کرم و رنگ تأکیدی قرمز است. پوسته‌های دیگر و ذخیره‌سازی در آینده اضافه می‌شوند.')),
-      _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore app settings and profiles', 'خروجی و بازیابی تنظیمات و پروفایل‌ها'), () => _showToolDetails('Backup and restore', 'پشتیبان‌گیری و بازیابی', 'A full backup must include profiles, app preferences and groups. Current profile export is available; complete settings backup/restore is not yet implemented.', 'نسخه پشتیبان کامل باید پروفایل‌ها، تنظیمات برنامه و گروه‌ها را شامل شود. خروجی پروفایل فعلی موجود است؛ پشتیبان‌گیری و بازیابی کامل تنظیمات هنوز پیاده‌سازی نشده.')),
+      _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore profiles, language and routing rules', 'خروجی و بازیابی پروفایل‌ها، زبان و قوانین مسیریابی'), _showBackupRestoreDialog),
       _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Startup, notifications and app behavior', 'شروع برنامه، اعلان‌ها و رفتار عمومی'), () => _showToolDetails('General', 'عمومی', 'General preferences planned: startup behavior, notifications, language, confirmation prompts and diagnostic logging.', 'تنظیمات عمومی شامل رفتار شروع، اعلان‌ها، زبان، تأیید عملیات و گزارش خطا در نظر گرفته شده است.')),
       _toolTile(Icons.keyboard_outlined, tr('Hotkey', 'میانبر صفحه‌کلید'), tr('Keyboard shortcut configuration', 'تنظیم میانبرهای صفحه‌کلید'), () => _showToolDetails('Hotkey', 'میانبر صفحه‌کلید', 'FlClash includes configurable desktop hotkeys. PlusVPN will show this only on supported platforms after keyboard shortcut handling is added.', 'FlClash میانبرهای قابل تنظیم دسکتاپ دارد. در PlusVPN پس از افزودن پشتیبانی میانبر، این گزینه در پلتفرم‌های سازگار فعال می‌شود.')),
       _toolTile(Icons.developer_mode, tr('Developer mode', 'حالت توسعه‌دهنده'), tr('Diagnostics and advanced developer options', 'عیب‌یابی و گزینه‌های پیشرفته توسعه'), () => _showToolDetails('Developer mode', 'حالت توسعه‌دهنده', 'Developer options should include diagnostic logs, core version, configuration validation and safe troubleshooting actions. Not enabled as a privileged mode yet.', 'گزینه‌های توسعه باید گزارش تشخیصی، نسخه هسته، اعتبارسنجی پیکربندی و ابزار عیب‌یابی امن را شامل شود. هنوز حالت دارای دسترسی ویژه فعال نشده است.')),
@@ -1945,6 +1971,205 @@ class _DashboardScreenState extends State<DashboardScreen> {
       panel(Column(children: items)),
     ]),
   );
+
+  void _showConnectionsDialog() {
+    if (!connected) {
+      showPlusVpnMessage(tr('Connect the VPN to inspect live connections', 'برای مشاهده اتصال‌های زنده ابتدا VPN را وصل کنید'));
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StreamBuilder<List<SingBoxConnection>>(
+        stream: SingBox.instance.watchConnections(),
+        builder: (context, snapshot) {
+          final connections = snapshot.data ?? const <SingBoxConnection>[];
+          return AlertDialog(
+            title: Text(tr('Live connections', 'اتصال‌های زنده')),
+            content: SizedBox(
+              width: 480,
+              height: 420,
+              child: snapshot.hasError
+                  ? Text(snapshot.error.toString())
+                  : connections.isEmpty
+                      ? Center(child: Text(tr('No connections reported by the core', 'موتور اتصالی گزارش نکرده است')))
+                      : ListView.separated(
+                          itemCount: connections.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, i) => ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.swap_horiz, color: Color(0xFF526DDB)),
+                            title: Text(connections[i].toString(), style: const TextStyle(fontSize: 11)),
+                          ),
+                        ),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _refreshRuleResources() async {
+    try {
+      showPlusVpnMessage(tr('Updating routing resources…', 'در حال به‌روزرسانی منابع مسیریابی…'));
+      final statuses = await SingBox.instance.updateRuleSets(force: true);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Routing resources', 'منابع مسیریابی')),
+          content: SizedBox(
+            width: 440,
+            height: 360,
+            child: statuses.isEmpty
+                ? Text(tr('No rule-set resources are configured in the current profile.', 'در پروفایل فعلی منبع rule-set تنظیم نشده است.'))
+                : ListView.builder(
+                    itemCount: statuses.length,
+                    itemBuilder: (_, i) => ListTile(
+                      leading: const Icon(Icons.database_outlined),
+                      title: Text(statuses[i].toString(), style: const TextStyle(fontSize: 12)),
+                    ),
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close', 'بستن')))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Resource update failed: $error', 'به‌روزرسانی منابع ناموفق بود: $error'));
+    }
+  }
+
+  Future<void> _showAppAccessControlDialog() async {
+    if (!Platform.isAndroid) {
+      showPlusVpnMessage(tr('Per-app VPN routing is available on Android only', 'مسیریابی برنامه‌ای فقط در اندروید در دسترس است'));
+      return;
+    }
+    try {
+      final current = await SingBox.instance.getProxyApps();
+      final controller = TextEditingController(text: current.join('\n'));
+      if (!mounted) { controller.dispose(); return; }
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('VPN app access', 'دسترسی برنامه‌ها به VPN')),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Enter Android package names, one per line. Only these apps use the VPN. Leave empty to route all apps.', 'نام بسته برنامه‌های اندروید را هرکدام در یک خط وارد کنید. فقط این برنامه‌ها از VPN عبور می‌کنند. برای عبور همه برنامه‌ها، فهرست را خالی بگذارید.')),
+              const SizedBox(height: 10),
+              TextField(controller: controller, minLines: 5, maxLines: 10,
+                decoration: const InputDecoration(hintText: 'com.example.app', border: OutlineInputBorder())),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel', 'انصراف'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Apply', 'اعمال'))),
+          ],
+        ),
+      );
+      if (result == true) {
+        final packages = controller.text.split(RegExp(r'[\r\n,;]+'))
+            .map((value) => value.trim()).where((value) => value.isNotEmpty).toSet().toList();
+        await SingBox.instance.setProxyApps(packages);
+        if (mounted) showPlusVpnMessage(tr('App routing rules saved', 'قوانین مسیریابی برنامه‌ها ذخیره شد'));
+      }
+      controller.dispose();
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not load app routing settings: $error', 'بارگذاری تنظیمات مسیریابی برنامه‌ها ناموفق بود: $error'));
+    }
+  }
+
+  Future<void> _exportFullBackup() async {
+    try {
+      final rules = await SingBox.instance.exportRoutingRules();
+      final payload = jsonEncode({
+        'format': 'plusvpn-backup',
+        'version': 1,
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'persian': persian,
+        'selectedProfile': selectedProfile,
+        'profiles': _savedProfiles,
+        'routingRules': jsonDecode(rules),
+      });
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: tr('Export PlusVPN backup', 'خروجی پشتیبان PlusVPN'),
+        fileName: 'plusvpn-backup.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: Uint8List.fromList(utf8.encode(payload)),
+      );
+      if (path != null && mounted) showPlusVpnMessage(tr('Backup exported successfully', 'پشتیبان با موفقیت خروجی گرفته شد'));
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Backup export failed: $error', 'خروجی پشتیبان ناموفق بود: $error'));
+    }
+  }
+
+  Future<void> _restoreFullBackup() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom, allowedExtensions: ['json'], withData: true,
+    );
+    if (picked == null || picked.files.isEmpty || picked.files.single.bytes == null) return;
+    try {
+      final decoded = jsonDecode(utf8.decode(picked.files.single.bytes!));
+      if (decoded is! Map || decoded['format'] != 'plusvpn-backup' ||
+          decoded['version'] != 1 || decoded['profiles'] is! List ||
+          decoded['routingRules'] is! Map) {
+        throw const FormatException('This is not a supported PlusVPN backup.');
+      }
+      final restoredProfiles = <Map<String, String>>[];
+      for (final item in decoded['profiles'] as List) {
+        if (item is! Map || item['name'] is! String || item['format'] is! String || item['content'] is! String) {
+          throw const FormatException('A saved profile in the backup is malformed.');
+        }
+        final record = {
+          'name': item['name'] as String,
+          'format': item['format'] as String,
+          'content': item['content'] as String,
+        };
+        if (!_validateProfile(record['content']!, record['format']!)) {
+          throw const FormatException('Invalid profile in backup.');
+        }
+        restoredProfiles.add(record);
+      }
+      await SingBox.instance.importRoutingRules(jsonEncode(decoded['routingRules']));
+      _savedProfiles
+        ..clear()
+        ..addAll(restoredProfiles);
+      final preferredName = decoded['selectedProfile'] is String ? decoded['selectedProfile'] as String : null;
+      final selected = _savedProfiles.where((p) => p['name'] == preferredName).firstOrNull ??
+          (_savedProfiles.isNotEmpty ? _savedProfiles.first : null);
+      _runtimeServerConfigs = [];
+      if (mounted) setState(() {
+        persian = decoded['persian'] == true;
+        selectedProfile = selected?['name'] ?? tr('No profile selected', 'پروفایلی انتخاب نشده');
+        _profileFormat = selected?['format'] ?? 'yaml';
+        _profileContent = selected?['content'];
+        hasProfile = selected != null;
+        _configurations = [];
+        _selectedConfigurationIndex = 0;
+        if (selected != null) _refreshConfigurations(_profileContent!, _profileFormat);
+      });
+      await _persistProfile();
+      await _persistLanguage();
+      if (mounted) showPlusVpnMessage(tr('Backup restored successfully', 'بازیابی پشتیبان با موفقیت انجام شد'));
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Backup restore failed: $error', 'بازیابی پشتیبان ناموفق بود: $error'));
+    }
+  }
+
+  void _showBackupRestoreDialog() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: const Icon(Icons.file_upload_outlined), title: Text(tr('Export full backup', 'خروجی پشتیبان کامل')),
+          subtitle: Text(tr('Profiles, language and routing rules', 'پروفایل‌ها، زبان و قوانین مسیریابی')),
+          onTap: () { Navigator.pop(ctx); _exportFullBackup(); }),
+        ListTile(leading: const Icon(Icons.file_download_outlined), title: Text(tr('Restore backup', 'بازیابی پشتیبان')),
+          subtitle: Text(tr('Replace local profiles and routing settings', 'جایگزینی پروفایل‌ها و تنظیمات مسیریابی محلی')),
+          onTap: () { Navigator.pop(ctx); _restoreFullBackup(); }),
+      ])),
+    );
+  }
 
   void _showLogsDialog() {
     var filter = 0;
