@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plusvpn_client/vpn_engine/vpn_engine_registry.dart';
 
 void main() {
-  const registry = VpnEngineRegistry();
+  final registry = VpnEngineRegistry();
 
   test('sing-box formats resolve to the integrated sing-box engine', () {
     final profile = registry.detect('{"outbounds": []}', 'json');
