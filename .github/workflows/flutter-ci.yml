@@ -53,7 +53,7 @@ jobs:
           cp gradle/wrapper/gradle-wrapper.jar "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
           cp gradle/wrapper/gradle-wrapper.properties "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
       - name: Build Android debug APK
-        run: flutter build apk --debug --android-skip-build-dependency-validation --target=main.dart
+        run: flutter build apk --debug --target=main.dart
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
