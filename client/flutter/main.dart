@@ -42,7 +42,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const String _profileSecretKey = 'plusvpn.profile.content.v1';
   static const String _profileMetaKey = 'plusvpn.profile.metadata.v1';
   static const String _languageKey = 'plusvpn.language.persian';
-  bool _storageReady = false;
 
   Future<void> _restoreLocalData() async {
     try {
@@ -64,12 +63,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
         }
         if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected';
-        _storageReady = true;
       });
       _recordLog('INFO', 'Local preferences and saved profile restored');
     } catch (error) {
       if (mounted) {
-        setState(() => _storageReady = true);
         _recordLog('ERROR', 'Could not restore local profile data: $error');
         showPlusVpnMessage(tr('Could not load saved profile data', 'بازیابی اطلاعات پروفایل ذخیره‌شده ممکن نشد'));
       }
