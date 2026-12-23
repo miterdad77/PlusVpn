@@ -2458,7 +2458,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget mode(String text, IconData icon, bool active, VoidCallback onTap) =>
     Expanded(child: InkWell(
       borderRadius: BorderRadius.circular(24),
-      onTap: connected ? onTap : null,
+      onTap: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
         padding: const EdgeInsets.symmetric(vertical: 14),
