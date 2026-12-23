@@ -1493,7 +1493,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     try {
       final rules = await SingBox.instance.getRoutingRules();
-      final dnsController = TextEditingController(text: rules.dnsServers.join('\\n'));
+      final dnsController = TextEditingController(text: rules.dnsServers.join('; '));
       var blockAds = rules.blockAds;
       var bypassLan = rules.bypassLan;
       var mode = rules.mode;
@@ -1507,7 +1507,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('DNS servers (one per line)', 'سرورهای DNS (هر خط یک سرور)')),
+                Text(tr('DNS servers (separate with semicolons)', 'سرورهای DNS (با نقطه‌ویرگول جدا کنید)')),
                 const SizedBox(height: 8),
                 TextField(controller: dnsController, minLines: 2, maxLines: 4,
                   decoration: const InputDecoration(hintText: 'tls://1.1.1.1\nhttps://dns.google/dns-query', border: OutlineInputBorder())),
