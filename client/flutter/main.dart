@@ -393,7 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   int _profileRuleCount() {
-    if (!hasProfile || _profileContent == null || _profileFormat == 'conf' || _profileFormat == 'links') return 0;
+    if (!hasProfile || _profileContent == null || _profileFormat == 'conf' || _profileFormat == 'links' || _profileFormat == 'subscription') return 0;
     try {
       final dynamic decoded = _profileFormat == 'json' ? jsonDecode(_profileContent!) : loadYaml(_profileContent!);
       if (decoded is! Map) return 0;
@@ -605,7 +605,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   bool _isSupportedShareLink(String line) => RegExp(
-    r'^(vless|vmess|trojan|ss|hysteria2|hy2|tuic|wireguard|wg|socks4|socks5h|socks5|socks|https?)://',
+    r'^(vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wireguard|wg|socks4|socks5h|socks5|socks|https?)://',
     caseSensitive: false,
   ).hasMatch(line.trim());
 
@@ -823,7 +823,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final extension = _profileFormat == 'json'
         ? 'json'
-        : _profileFormat == 'conf' ? 'conf' : _profileFormat == 'links' ? 'txt' : 'yaml';
+        : _profileFormat == 'conf' ? 'conf' : (_profileFormat == 'links' || _profileFormat == 'subscription') ? 'txt' : 'yaml';
     var fileName = selectedProfile.trim();
     if (fileName.isEmpty || !hasProfile) {
       fileName = 'plusvpn-profile.$extension';
@@ -1207,7 +1207,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Re-importing identical content selects the existing saved profile.
     // Different content always gets its own record, even when filenames or
     // subscription names are identical.
-    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
+    final normalizedLinks = _normalizeShareLinkSubscription(content);\n    if (normalizedLinks != null) {\n      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';\n    }\n    final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
     var uniqueName = existing?['name'] ?? baseName;
     if (existing == null) {
@@ -1892,7 +1892,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final content = profile['content'] ?? '';
     final format = profile['format'] ?? 'yaml';
     try {
-      if (format == 'links') {
+      if (format == 'links' || format == 'subscription') {
         final links = _normalizeShareLinkSubscription(content);
         if (links != null) {
           for (final line in links.split('\n')) {
@@ -2009,7 +2009,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(profile['name'] ?? tr('Saved profile', 'پروفایل ذخیره‌شده'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 3),
-                Text(configs, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                Text('${profile['format'] == 'subscription' ? tr('Subscription · Multiple servers', 'اشتراک · چند سرور') : profile['format'] == 'links' ? tr('Single proxy config', 'کانفیگ تکی پروکسی') : profile['format'] == 'conf' ? 'WireGuard' : profile['format'] == 'json' ? 'sing-box JSON' : 'YAML'}  •  $configs', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
               ]),
             )),
             if (active) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.check_circle, color: Color(0xFF16A765), size: 17)),
