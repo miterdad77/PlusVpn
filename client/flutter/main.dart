@@ -2608,7 +2608,7 @@ class TrafficSparklinePainter extends CustomPainter {
       for (final value in samples) {
         if (value > maximum) maximum = value;
       }
-      final span = (size.height - 8).clamp(1.0, size.height);
+      final span = (size.height - 8).clamp(1.0, size.height).toDouble();
       for (var i = 0; i < samples.length; i++) {
         final x = samples.length == 1 ? 0.0 : size.width * i / (samples.length - 1);
         final y = size.height - 4 - (samples[i] / maximum) * span;
