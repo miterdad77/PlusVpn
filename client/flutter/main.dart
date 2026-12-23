@@ -127,7 +127,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               return ListTile(leading: Icon(active ? Icons.radio_button_checked : Icons.insert_drive_file_outlined),
                 title: Text(p['name']!, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(p['format']!.toUpperCase()),
                 trailing: active ? Text(tr('Active', 'فعال')) : const Icon(Icons.chevron_right),
-                onTap: () { Navigator.pop(ctx); if (!active) _switchSavedProfile(p); });
+                onTap: () { Navigator.pop(ctx); if (!active) _switchSavedProfile(p); },);
             })),
           Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: () { Navigator.pop(ctx); _showAddProfileOptions(); },
             icon: const Icon(Icons.add), label: Text(tr('Import another profile', 'وارد کردن پروفایل دیگر')))),
