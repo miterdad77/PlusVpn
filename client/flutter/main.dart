@@ -2147,13 +2147,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ]),
           )),
       ])),
-      const SizedBox(height: 16),
-      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading(Icons.tune, tr('Profile actions','عملیات پروفایل')),
-        const SizedBox(height: 8),
-        _actionRow(Icons.drive_file_rename_outline, tr('Rename profile','تغییر نام پروفایل'), _renameProfile),
-        _actionRow(Icons.delete_outline, tr('Remove profile','حذف پروفایل'), _deleteProfile, destructive: true),
-      ])),
     ],
   ]);
 
