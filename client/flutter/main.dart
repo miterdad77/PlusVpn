@@ -1808,8 +1808,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   Widget _sectionHeader(IconData icon, String title, String subtitle) =>
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(width: 44, height: 44,
-        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(14)),
-        child: Icon(icon, color: const Color(0xFF526DDB))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -3003,9 +3003,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
   Widget _statTile(String label, String value, IconData icon) => Container(
     padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: const Color(0xFFF3F5FF), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
     child: Row(children: [
-      Icon(icon, color: const Color(0xFF526DDB), size: 21),
+      Icon(icon, color: Theme.of(context).colorScheme.primary, size: 21),
       const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -3020,16 +3020,32 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       leading: Container(width: 42, height: 42,
-        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(13)),
-        child: Icon(icon, color: const Color(0xFF526DDB))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
       trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.blueGrey),
       onTap: action,
     );
 
-  Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
-  Widget dashboardPanel(Widget child) => Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))]), child: child);
+  Widget panel(Widget child) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(30),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))],
+    ),
+    child: child,
+  );
+  Widget dashboardPanel(Widget child) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))],
+    ),
+    child: child,
+  );
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon, size: 19), const SizedBox(width: 8), Text(text, style: const TextStyle(fontSize: 17, height: 1.1, fontWeight: FontWeight.w700))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
