@@ -388,7 +388,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return rawGroups.whereType<Map>().map((group) => {
         'name': (group['name'] ?? 'Proxy Group').toString(),
         'type': (group['type'] ?? 'select').toString(),
-        'members': group['proxies'] is List ? (group['proxies'] as List).map((e) => e.toString()).join(', ') : '',
+        'members': group['proxies'] is List
+            ? (group['proxies'] as List).map((e) => e.toString()).join(', ')
+            : group['outbounds'] is List
+                ? (group['outbounds'] as List).map((e) => e.toString()).join(', ')
+                : '',
       }).toList();
     } catch (_) { return []; }
   }
@@ -407,11 +411,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
         return null;
       }
+      final type = (read(['type']) ?? '').toString().toLowerCase();
+      const nonProxyTypes = {'selector', 'urltest', 'direct', 'block', 'dns', 'reject', 'dns-out'};
+      if (nonProxyTypes.contains(type)) continue;
+      final host = read(['server', 'address', 'host', 'ip']);
+      if (host == null || host.toString().trim().isEmpty) continue;
       final name = (read(['name', 'tag', 'remarks']) ?? 'Config ${i + 1}').toString();
       final metadataCountry = _countryCodeFrom(read(['country_code', 'country', 'countrycode', 'region']));
       final country = metadataCountry ?? _countryFromConfigName(name);
-      final host = read(['server', 'address', 'host', 'ip']);
-      final port = read(['port']);
+      final port = read(['server_port', 'port']);
       result.add({
         'name': name,
         if (country != null) 'country': country,
