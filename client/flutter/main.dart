@@ -183,7 +183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() {});
   }
   Future<void> _exportLogs() async {
-    final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('\\n');
+    final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('\n');
     try {
       final path = await FilePicker.platform.saveFile(dialogTitle: tr('Export logs', 'ذخیره گزارش‌ها'), fileName: 'plusvpn-logs.txt', type: FileType.custom, allowedExtensions: ['txt'], bytes: Uint8List.fromList(utf8.encode(textData)));
       if (mounted && path != null) showPlusVpnMessage(tr('Logs exported', 'گزارش‌ها ذخیره شدند'));
@@ -1510,7 +1510,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(tr('DNS servers (one per line)', 'سرورهای DNS (هر خط یک سرور)')),
                 const SizedBox(height: 8),
                 TextField(controller: dnsController, minLines: 2, maxLines: 4,
-                  decoration: const InputDecoration(hintText: 'tls://1.1.1.1\\nhttps://dns.google/dns-query', border: OutlineInputBorder())),
+                  decoration: const InputDecoration(hintText: 'tls://1.1.1.1\nhttps://dns.google/dns-query', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<SingBoxRoutingMode>(
                   value: mode,
@@ -1528,7 +1528,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
-                final servers = dnsController.text.split(RegExp(r'\\r?\\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
+                final servers = dnsController.text.split(RegExp(r'\r?\n')).map((v) => v.trim()).where((v) => v.isNotEmpty).toList();
                 try {
                   await SingBox.instance.saveRoutingRules(rules.copyWith(dnsServers: servers, mode: mode, bypassLan: bypassLan, blockAds: blockAds));
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
