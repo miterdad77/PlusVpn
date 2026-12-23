@@ -36,3 +36,16 @@ Audit date: 2026-12-24
 - No plaintext secrets in PlusVpn preferences, backend, logs or crash reporting.
 - A real request passes through the Mozilla-backed proxy and is independently verified.
 - Login/challenge/re-auth/remove/reconnect and update-over-existing-install are tested on Android devices.
+
+
+## Second-pass architecture correction (checked against upstream Android source)
+
+- Upstream Arman VPN repository also contains a native Android app and a substantial Kotlin `CoreService.kt` implementing Android VPN/TUN lifecycle. Its core documentation describes packet handling through the TUN interface and Mozilla-backed proxy.
+- Therefore, the integration must compare two concrete options before selecting one: (A) package the command-line core and expose its loopback SOCKS5 API (Bridge's approach), then route PlusVpn traffic through it; (B) adapt upstream Android CoreService/TUN into PlusVpn's engine architecture. Option B is more direct for full-device routing but has a major lifecycle and service ownership merge; it must not start a second competing Android VPN while sing-box is active.
+- Android grants one active VPN interface per user/device at a time. PlusVpn must coordinate sing-box and Firefox core under a single user-visible connect/disconnect policy; do not promise simultaneous independent tunnels.
+- The PlusVpn Android host is currently a bare FlutterActivity, and the manifest currently has no dedicated Firefox core service/channel. A production integration needs a tested native bridge, account challenge state machine, foreground service/notification and clean process/service teardown.
+- The upstream Arman Android APK release is not itself a drop-in core binary or Android library. Do not copy its APK into PlusVpn or attempt to launch its package as an internal engine. Build/integrate upstream source or a documented core artifact, verify ABI, provenance, licenses and checksum.
+- The Bridge v0.6.1 release page provides arm64-v8a and armeabi-v7a APKs with published SHA-256 digests, but these are complete app packages, not reusable core artifacts. They are useful only as reference/test builds, not a PlusVpn runtime dependency.
+
+## Updated decision
+Proceed with upstream core source/module integration after validating its Android build targets and license obligations. First deliver the native account/core controller and UI state integration; then connect it to the existing single VPN lifecycle, add tests for account challenges and proxy/tunnel state, and only then build a release APK. Mozilla VPN remains a separate integration requiring its own supported client/runtime; Firefox account login alone does not activate it.
