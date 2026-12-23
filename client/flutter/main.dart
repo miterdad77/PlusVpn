@@ -138,7 +138,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return null;
       }
       final name = (read(['name', 'tag', 'remarks']) ?? 'Config ${i + 1}').toString();
-      final country = _countryCodeFrom(read(['country_code', 'country', 'countrycode', 'region']));
+      final metadataCountry = _countryCodeFrom(read(['country_code', 'country', 'countrycode', 'region']));
+      final country = metadataCountry ?? _countryFromConfigName(name);
       result.add({'name': name, if (country != null) 'country': country});
     }
     return result;
@@ -153,6 +154,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _configurations = [];
       _selectedConfigurationIndex = 0;
     }
+  }
+
+  String? _countryFromConfigName(String name) {
+    final normalized = name.toUpperCase().replaceAll(RegExp(r'[^A-Z]+'), ' ');
+    const aliases = <String, String>{
+      'GERMANY': 'DE', 'DEUTSCHLAND': 'DE', 'USA': 'US', 'UNITED STATES': 'US',
+      'AMERICA': 'US', 'UK': 'GB', 'UNITED KINGDOM': 'GB', 'BRITAIN': 'GB',
+      'FRANCE': 'FR', 'NETHERLANDS': 'NL', 'HOLLAND': 'NL', 'JAPAN': 'JP',
+      'SINGAPORE': 'SG', 'CANADA': 'CA', 'TURKEY': 'TR', 'TURKIYE': 'TR',
+      'SWITZERLAND': 'CH', 'SWEDEN': 'SE', 'FINLAND': 'FI', 'NORWAY': 'NO',
+      'ITALY': 'IT', 'SPAIN': 'ES', 'AUSTRALIA': 'AU', 'RUSSIA': 'RU',
+      'POLAND': 'PL', 'UAE': 'AE', 'HONG KONG': 'HK', 'INDIA': 'IN',
+      'BRAZIL': 'BR', 'KOREA': 'KR',
+    };
+    for (final entry in aliases.entries) {
+      if (normalized.contains(entry.key)) return entry.value;
+    }
+    return null;
   }
 
   String _flagEmoji(String? countryCode) {
