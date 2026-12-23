@@ -12,6 +12,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sing_box/sing_box.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1545,7 +1546,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ] else if (_activeTab == 3) ...[
         _toolsTab(),
       ] else ...[
-        _emptyState(Icons.hub_outlined, tr('VPN Hub', 'مرکز سرویس‌ها'), tr('WARP and Mozilla VPN services will appear here', 'سرویس‌های WARP و Mozilla VPN اینجا اضافه می‌شوند')),
+        _vpnHubTab(),
       ],
     ])),
       bottomNavigationBar: SafeArea(
@@ -1577,6 +1578,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     ),
   );
+
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+        showPlusVpnMessage(tr('Could not open the link', 'باز کردن لینک ممکن نشد'));
+      }
+    } catch (error) {
+      if (mounted) showPlusVpnMessage(tr('Could not open link: $error', 'باز کردن لینک ناموفق بود: $error'));
+    }
+  }
+
+  Widget _vpnHubTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.hub_outlined, tr('VPN Hub', 'مرکز سرویس‌ها'),
+      tr('Cloudflare WARP and Mozilla VPN', 'Cloudflare WARP و Mozilla VPN')),
+    const SizedBox(height: 16),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(15)),
+          child: const Icon(Icons.cloud_outlined, color: Color(0xFF526DDB), size: 27)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Cloudflare WARP', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(tr('Use WARP through a compatible sing-box profile', 'استفاده از WARP با پروفایل سازگار sing-box'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+        ])),
+      ]),
+      const SizedBox(height: 12),
+      Text(tr('PlusVPN does not register a WARP account automatically in this build. Import a WARP/sing-box configuration containing its credentials and endpoint to use it through the current VPN engine.', 'در این نسخه ثبت خودکار حساب WARP انجام نمی‌شود. برای استفاده از WARP داخل موتور VPN، کانفیگ سازگار sing-box شامل اطلاعات حساب و endpoint را وارد کنید.'),
+        style: const TextStyle(fontSize: 12, height: 1.4)),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.file_upload_outlined),
+          label: Text(tr('Import WARP config', 'وارد کردن کانفیگ WARP')))),
+        const SizedBox(width: 8),
+        Expanded(child: OutlinedButton.icon(onPressed: () => _openExternal('https://one.one.one.one/'),
+          icon: const Icon(Icons.open_in_new), label: Text(tr('Official WARP', 'WARP رسمی')))),
+      ]),
+    ])),
+    const SizedBox(height: 14),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFF9E3E7), borderRadius: BorderRadius.circular(15)),
+          child: const Icon(Icons.shield_outlined, color: Color(0xFFED1844), size: 27)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Mozilla VPN', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(tr('Official Mozilla VPN app', 'اپلیکیشن رسمی Mozilla VPN'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+        ])),
+      ]),
+      const SizedBox(height: 12),
+      Text(tr('Mozilla VPN uses its own account and app. Android allows only one system VPN tunnel at a time, so it cannot run simultaneously with PlusVPN’s sing-box tunnel. This button opens the official Android app listing; install and connect there separately.', 'Mozilla VPN به حساب و اپ رسمی خودش نیاز دارد. اندروید در هر لحظه فقط یک تونل VPN سیستمی را فعال می‌کند، بنابراین هم‌زمان با sing-box در PlusVPN اجرا نمی‌شود. این دکمه صفحه رسمی اپ اندروید را باز می‌کند؛ نصب و اتصال باید جداگانه در اپ انجام شود.'),
+        style: const TextStyle(fontSize: 12, height: 1.4)),
+      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: () => _openExternal('https://play.google.com/store/apps/details?id=org.mozilla.firefox.vpn'),
+        icon: const Icon(Icons.shop_outlined), label: Text(tr('Get Mozilla VPN', 'دریافت Mozilla VPN')))),
+    ])),
+    const SizedBox(height: 10),
+    Text(tr('These services are shown separately and are not falsely marked as connected. Connection status is managed by their own engine/app.', 'وضعیت اتصال این سرویس‌ها جداگانه مدیریت می‌شود و تا زمانی که واقعاً متصل نشده‌اند، در PlusVPN متصل نمایش داده نمی‌شوند.'),
+      style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+  ]);
 
   Widget _sectionHeader(IconData icon, String title, String subtitle) =>
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
