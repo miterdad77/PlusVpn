@@ -2560,7 +2560,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final saved = preferences.getStringList(_appRoutingPackagesKey) ?? [];
       var bypassMode = preferences.getBool(_appRoutingModeKey) ?? false;
       final selected = saved.toSet();
-      if (!mounted) return;
+      final searchController = TextEditingController();
+      if (!mounted) { searchController.dispose(); return; }
       final result = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -2604,6 +2605,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       });
                     },
                   ),
+                  TextField(
+                    controller: searchController,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: tr('Search app name or package', 'جستجوی نام برنامه یا شناسه بسته'),
+                      suffixIcon: searchController.text.isEmpty ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () { searchController.clear(); setDialogState(() {}); }),
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
                   Row(children: [
                     TextButton(onPressed: () => setDialogState(() => selected.addAll(installed.map((a) => a['packageName'] as String))), child: Text(tr('Select all', 'انتخاب همه'))),
                     TextButton(onPressed: () => setDialogState(selected.clear), child: Text(tr('Clear', 'پاک کردن انتخاب'))),
@@ -2611,10 +2624,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Text('${selected.length}/${installed.length}'),
                   ]),
                   const Divider(height: 1),
-                  Expanded(child: ListView.builder(
-                    itemCount: installed.length,
+                  Expanded(child: Builder(builder: (_) {
+                    final query = searchController.text.trim().toLowerCase();
+                    final filteredApps = installed.where((app) {
+                      final label = (app['label'] as String? ?? '').toLowerCase();
+                      final packageName = (app['packageName'] as String? ?? '').toLowerCase();
+                      return query.isEmpty || label.contains(query) || packageName.contains(query);
+                    }).toList();
+                    return ListView.builder(
+                    itemCount: filteredApps.length,
                     itemBuilder: (_, i) {
-                      final app = installed[i];
+                      final app = filteredApps[i];
                       final packageName = app['packageName'] as String;
                       final iconData = app['icon'] as String?;
                       return CheckboxListTile(
@@ -2630,7 +2650,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         }),
                       );
                     },
-                  )),
+                  );
+                  })),
                 ],
               ),
             ),
@@ -2641,6 +2662,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       );
+      searchController.dispose();
       if (result == true) {
         final installedPackages = installed.map((a) => a['packageName'] as String).toSet();
         final selectedPackages = selected.intersection(installedPackages);
