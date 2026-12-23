@@ -458,9 +458,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : "${uri?.scheme.toUpperCase() ?? 'Proxy'} ${uri?.host ?? ''}".trim();
         var host = uri?.host ?? '';
         var port = uri?.hasPort == true ? uri!.port.toString() : '';
-        if ((uri?.scheme.toLowerCase() == 'vmess') && host.isEmpty) {
+        if (uri?.scheme.toLowerCase() == 'vmess') {
           try {
-            final encoded = uri!.path.replaceAll('/', '');
+            final encoded = uri!.host.isNotEmpty ? uri.host : uri.path.replaceAll('/', '');
             final normalized = encoded.replaceAll('-', '+').replaceAll('_', '/');
             final padded = normalized.padRight((normalized.length + 3) ~/ 4 * 4, '=');
             final decoded = jsonDecode(utf8.decode(base64.decode(padded)));
