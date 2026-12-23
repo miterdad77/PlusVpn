@@ -1,3 +1,5 @@
+# <img src="assets/plusvpn-logo.svg" alt="PlusVPN logo" width="120" />
+
 # PlusVpn — Privacy-focused, cross-platform VPN (in development)
 
 ## فارسی | معرفی پروژه
