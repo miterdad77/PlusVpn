@@ -658,7 +658,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
-    child: Scaffold(body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
+    child: Scaffold(
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
       if (_activeTab == 0) ...[
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () => setState(() => persian = !persian), child: Text(persian ? 'English' : 'فارسی'))),
       panel(SizedBox(height: 245, child: Stack(clipBehavior: Clip.none, children: [
@@ -765,14 +766,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ] else ...[
         _toolsTab(),
       ],
-      const SizedBox(height: 14),
-      panel(Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        nav(Icons.dashboard, tr('Dashboard','داشبورد'), 0),
-        nav(Icons.language, tr('Proxies','پروکسی‌ها'), 1),
-        nav(Icons.description, tr('Profiles','پروفایل‌ها'), 2),
-        nav(Icons.work, tr('Tools','ابزارها'), 3),
-      ])),
-    ]))),
+    ])),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 7),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(.07),
+                  blurRadius: 14,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+              nav(Icons.dashboard, tr('Dashboard','داشبورد'), 0),
+              nav(Icons.language, tr('Proxies','پروکسی‌ها'), 1),
+              nav(Icons.description, tr('Profiles','پروفایل‌ها'), 2),
+              nav(Icons.work, tr('Tools','ابزارها'), 3),
+            ]),
+          ),
+        ),
+      ),
+    ),
   );
 
   Widget _sectionHeader(IconData icon, String title, String subtitle) =>
@@ -1223,16 +1244,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget nav(IconData icon, String label, int index) {
     final active = _activeTab == index;
     return Expanded(child: InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       onTap: () => setState(() => _activeTab = index),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: active ? const Color(0xFF526DDB) : Colors.blueGrey),
-          const SizedBox(height: 3),
+          Icon(icon, size: 20, color: active ? const Color(0xFF526DDB) : Colors.blueGrey),
+          const SizedBox(height: 2),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: active ? const Color(0xFF526DDB) : Colors.blueGrey,
-              fontSize: 12, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+              fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
         ]),
       ),
     ));
