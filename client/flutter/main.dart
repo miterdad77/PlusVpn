@@ -801,6 +801,83 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showPlusVpnMessage(tr('Profile imported and syntax checked', 'پروفایل وارد و ساختار آن بررسی شد'));
   }
 
+  Future<void> _importProfileFromUrl() async {
+    final urlController = TextEditingController();
+    final nameController = TextEditingController();
+    final input = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Import profile from URL', 'وارد کردن پروفایل از لینک')),
+        content: SizedBox(width: 520, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: urlController, autofocus: true, keyboardType: TextInputType.url,
+            decoration: InputDecoration(labelText: tr('Subscription or profile URL', 'لینک اشتراک یا پروفایل'), hintText: 'https://example.com/profile.yaml')),
+          const SizedBox(height: 10),
+          TextField(controller: nameController,
+            decoration: InputDecoration(labelText: tr('Profile name (optional)', 'نام پروفایل (اختیاری)'))),
+          const SizedBox(height: 8),
+          Text(tr('Supports direct YAML, JSON or WireGuard .conf text URLs. Proxy-link subscriptions such as VLESS/VMess need a compatible proxy engine.', 'لینک مستقیم متن YAML، JSON یا WireGuard conf پشتیبانی می‌شود. اشتراک‌های لینک پروکسی مثل VLESS/VMess به موتور سازگار نیاز دارند.'),
+            style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel', 'انصراف'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, {'url': urlController.text.trim(), 'name': nameController.text.trim()}),
+            child: Text(tr('Download & import', 'دریافت و وارد کردن'))),
+        ],
+      ),
+    );
+    urlController.dispose();
+    nameController.dispose();
+    if (input == null || input['url']!.isEmpty || !mounted) return;
+    final uri = Uri.tryParse(input['url']!);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http') || uri.host.isEmpty) {
+      showPlusVpnMessage(tr('Enter a valid HTTP or HTTPS URL', 'لینک HTTP یا HTTPS معتبر وارد کنید'));
+      return;
+    }
+    showPlusVpnMessage(tr('Downloading profile…', 'در حال دریافت پروفایل…'));
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 20));
+      request.headers.set(HttpHeaders.userAgentHeader, 'PlusVPN/1.0');
+      final response = await request.close().timeout(const Duration(seconds: 25));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final bytes = await response.fold<List<int>>([], (all, chunk) {
+        all.addAll(chunk);
+        if (all.length > 5 * 1024 * 1024) throw const FormatException('Profile exceeds 5 MB');
+        return all;
+      }).timeout(const Duration(seconds: 30));
+      var content = utf8.decode(bytes, allowMalformed: false).trim();
+      var format = uri.path.toLowerCase().endsWith('.json') ? 'json'
+          : uri.path.toLowerCase().endsWith('.conf') ? 'conf' : 'yaml';
+      if (!_validateProfile(content, format)) {
+        try {
+          final decodedBytes = base64.decode(content.replaceAll(RegExp(r'\\s+'), ''));
+          final decodedContent = utf8.decode(decodedBytes).trim();
+          final decodedFormat = decodedContent.startsWith('[Interface]') ? 'conf'
+              : decodedContent.startsWith('{') ? 'json' : 'yaml';
+          if (_validateProfile(decodedContent, decodedFormat)) {
+            content = decodedContent;
+            format = decodedFormat;
+          }
+        } catch (_) {}
+      }
+      if (!_validateProfile(content, format)) {
+        throw const FormatException('Downloaded content is not a supported profile');
+      }
+      final profileName = input['name']!.isNotEmpty ? input['name']!
+          : (uri.pathSegments.isNotEmpty && uri.pathSegments.last.isNotEmpty
+              ? uri.pathSegments.last : tr('Downloaded profile', 'پروفایل دریافت‌شده'));
+      await _importProfileContent(content, format, profileName);
+    } catch (error) {
+      _recordLog('ERROR', 'URL profile import failed: $error');
+      if (mounted) showPlusVpnMessage(tr('Download failed or URL content is not a supported YAML, JSON or WireGuard profile', 'دریافت ناموفق بود یا محتوای لینک پروفایل YAML، JSON یا WireGuard معتبر نیست'));
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
   Future<void> importProfile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -870,6 +947,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 12),
           ListTile(leading: const Icon(Icons.folder_open, color: Color(0xFF526DDB)), title: Text(tr('Choose file from device', 'انتخاب فایل از گوشی')), subtitle: Text(tr('YAML, JSON or WireGuard .conf', 'فایل YAML، JSON یا WireGuard conf')), onTap: () { Navigator.pop(ctx); importProfile(); }),
           ListTile(leading: const Icon(Icons.content_paste, color: Color(0xFF526DDB)), title: Text(tr('Import from clipboard', 'وارد کردن از کلیپ‌بورد')), subtitle: Text(tr('Copy a profile text, then import it', 'متن پروفایل را کپی و وارد کنید')), onTap: () { Navigator.pop(ctx); _importFromClipboard(); }),
+          ListTile(leading: const Icon(Icons.link, color: Color(0xFF526DDB)), title: Text(tr('Import from URL', 'وارد کردن از لینک')), subtitle: Text(tr('Download profile or subscription file', 'دریافت فایل پروفایل یا اشتراک')), onTap: () { Navigator.pop(ctx); _importProfileFromUrl(); }),
           ListTile(leading: const Icon(Icons.edit_note, color: Color(0xFF526DDB)), title: Text(tr('Paste profile content', 'چسباندن محتوای پروفایل')), subtitle: Text(tr('Paste YAML, JSON or WireGuard config manually', 'چسباندن دستی محتوای YAML، JSON یا WireGuard')), onTap: () { Navigator.pop(ctx); _pasteProfileContent(); }),
         ]),
       )),
