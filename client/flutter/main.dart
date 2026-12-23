@@ -797,7 +797,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
         return;
       case 7:
-        showPlusVpnMessage(tr('TCP ping for this config requires the native proxy engine', 'پینگ TCP این کانفیگ به موتور بومی پروکسی نیاز دارد'));
+        await _testConfigurationTcpPing(index);
         return;
       case 8:
         showPlusVpnMessage(tr('Real delay for this config requires an active native tunnel', 'تأخیر واقعی این کانفیگ به تونل بومی فعال نیاز دارد'));
@@ -822,6 +822,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return;
       case 6:
         _exportProfile();
+        return;
+      case 7:
+        if (_configurations.isEmpty) {
+          showPlusVpnMessage(tr('No server endpoint is available to test', 'مقصد سروری برای آزمایش وجود ندارد'));
+        } else {
+          _testConfigurationTcpPing(_selectedConfigurationIndex);
+        }
         return;
       case 3:
         _editProfile();
