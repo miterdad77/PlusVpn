@@ -766,7 +766,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       _profileMenuItem(9, Icons.delete_outline, 'حذف', 'Delete', destructive: true),
     ],
-    icon: const Icon(Icons.more_vert),
+    icon: const Icon(Icons.more_vert, size: 26),
   );
 
   PopupMenuItem<int> _profileMenuItem(
