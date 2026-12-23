@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -40,7 +41,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _powerPulseController;
   StreamSubscription<SingBoxConnectionStatus>? _tunnelSubscription;
   StreamSubscription<List<SingBoxOutboundGroup>>? _groupsSubscription;
   StreamSubscription<SingBoxConnectionStats>? _statsSubscription;
@@ -283,6 +285,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _powerPulseController = AnimationController(vsync: this, duration: const Duration(seconds: 4));
     _restoreLocalData();
     // The app entry point initializes sing-box before runApp. Keeping this guard
     // also lets widget tests and preview hosts render the UI without native VPN channels.
@@ -329,6 +332,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _tunnelSubscription?.cancel();
     _groupsSubscription?.cancel();
     _statsSubscription?.cancel();
+    _powerPulseController.dispose();
     super.dispose();
   }
 
@@ -1436,32 +1440,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Positioned(left: 30, top: 166, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Run time','زمان اجرا')), Text(_formatSessionDuration(_liveStats?.duration), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
         ])),
-        Positioned(right: 20, top: 52, child: Column(children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,
-            width: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
-            height: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF1677F2),
-              boxShadow: [BoxShadow(
-                color: (connected ? const Color(0xFF16A765) : const Color(0xFF526DDB)).withOpacity(connected ? .34 : .18),
-                blurRadius: connected ? 28 : 12,
-                spreadRadius: connected ? 12 : 7,
-              )],
-            ),
-            child: Material(color: Colors.transparent, child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : _toggleTunnel,
-              child: Icon(
-                _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
-                color: Colors.white,
-                size: (MediaQuery.sizeOf(context).width * .055).clamp(19.0, 21.0).toDouble(),
-              ),
-            )),
+        Positioned(right: 8, top: 28, child: Column(children: [
+          AnimatedBuilder(
+            animation: _powerPulseController,
+            builder: (context, _) {
+              final scheme = Theme.of(context).colorScheme;
+              final pulseActive = _powerPulseController.isAnimating;
+              final wave = pulseActive
+                  ? math.sin(_powerPulseController.value * math.pi * 8)
+                  : 0.0;
+              final scale = 1.0 + wave * .035;
+              final stateColor = connected ? scheme.tertiary : scheme.primary;
+              final outer = stateColor.withOpacity(connected ? .20 : .16);
+              final middle = stateColor.withOpacity(connected ? .30 : .25);
+              final inner = stateColor.withOpacity(connected ? .43 : .36);
+              return SizedBox(
+                width: 124,
+                height: 124,
+                child: Stack(alignment: Alignment.center, children: [
+                  Transform.scale(scale: scale, child: Container(
+                    width: 120, height: 120,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: outer),
+                  )),
+                  Transform.scale(scale: 1.0 + wave * .027, child: Container(
+                    width: 104, height: 104,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: middle),
+                  )),
+                  Transform.scale(scale: 1.0 + wave * .019, child: Container(
+                    width: 88, height: 88,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: inner),
+                  )),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : () {
+                        _powerPulseController.forward(from: 0);
+                        _toggleTunnel();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeInOut,
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: connected ? scheme.tertiary : scheme.primary,
+                          boxShadow: [BoxShadow(
+                            color: stateColor.withOpacity(connected ? .34 : .24),
+                            blurRadius: connected ? 24 : 17,
+                            spreadRadius: connected ? 5 : 2,
+                          )],
+                        ),
+                        child: Icon(
+                          _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
+                          color: scheme.onPrimary,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              );
+            },
           ),
-          const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
       const SizedBox(height: 7),
