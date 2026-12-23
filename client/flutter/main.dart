@@ -38,6 +38,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _recordLog(String level, String message) {
     _runtimeLogs.insert(0, {'time': DateTime.now().toIso8601String(), 'level': level, 'message': message});
     if (_runtimeLogs.length > 500) _runtimeLogs.removeLast();
+    if (mounted) setState(() {});
   }
   Future<void> _exportLogs() async {
     final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('\\n');
@@ -52,8 +53,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _tunnelSubscription = _tunnelEvents.receiveBroadcastStream().listen(
       _handleTunnelEvent,
-      onError: (_) {
-        // A missing native VPN engine must never be represented as connected.
+      onError: (Object error) {
+        _recordLog('ERROR', 'Tunnel event stream failed: $error');
         if (mounted) setState(() => connected = false);
       },
     );
@@ -76,7 +77,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (event.toLowerCase() == 'connected') next = true;
       if (event.toLowerCase() == 'disconnected') next = false;
     }
-    if (next != null && mounted) setState(() => connected = next!);
+    if (next != null && mounted) {
+      final changed = connected != next;
+      setState(() => connected = next!);
+      if (changed) _recordLog(next ? 'INFO' : 'WARNING', next ? 'VPN tunnel connected' : 'VPN tunnel disconnected');
+    }
   }
 
   Future<void> _toggleTunnel() async {
@@ -86,6 +91,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     if (_tunnelRequestInProgress) return;
     setState(() => _tunnelRequestInProgress = true);
+    _recordLog('INFO', connected ? 'Disconnect requested' : 'Connect requested for $selectedProfile');
     try {
       await _tunnel.invokeMethod<void>(
         connected ? 'disconnect' : 'connect',
@@ -93,10 +99,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       // UI state changes only after an authoritative native tunnel event.
     } on PlatformException catch (error) {
+      _recordLog('ERROR', 'Tunnel operation failed: ${error.message ?? error.code}');
       if (mounted) {
         showPlusVpnMessage(error.message ?? tr('VPN engine is unavailable', 'موتور اتصال VPN در دسترس نیست'));
       }
     } on MissingPluginException {
+      _recordLog('WARNING', 'Native VPN engine plugin is missing');
       if (mounted) {
         showPlusVpnMessage(tr('VPN engine is not installed on this platform yet', 'موتور VPN هنوز برای این پلتفرم نصب نشده است'));
       }
