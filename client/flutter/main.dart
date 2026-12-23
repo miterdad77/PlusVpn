@@ -39,6 +39,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   StreamSubscription<SingBoxConnectionStatus>? _tunnelSubscription;
+  StreamSubscription<List<SingBoxOutboundGroup>>? _groupsSubscription;
+  List<SingBoxOutboundGroup> _liveGroups = [];
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
   int _activeTab = 0;
@@ -190,6 +192,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _restoreLocalData();
+    _groupsSubscription = SingBox.instance.watchGroups().listen((groups) {
+      if (mounted) setState(() => _liveGroups = groups);
+    }, onError: (Object error) => _recordLog('WARNING', 'Could not read live proxy groups: $error'));
     _tunnelSubscription = SingBox.instance.watchConnectionStatus().listen(
       (status) {
         if (!mounted) return;
@@ -208,6 +213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     _tunnelSubscription?.cancel();
+    _groupsSubscription?.cancel();
     super.dispose();
   }
 
@@ -1427,6 +1433,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ])),
               ]),
             ),
+          )),
+      ])),
+      const SizedBox(height: 16),
+      panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading(Icons.hub_outlined, tr('Active engine groups', 'گروه‌های فعال موتور')),
+        const SizedBox(height: 8),
+        if (!connected || _liveGroups.isEmpty)
+          Text(tr('Live group selection appears after the sing-box tunnel starts.', 'انتخاب گروه زنده پس از راه‌اندازی تونل sing-box نمایش داده می‌شود.'),
+            style: const TextStyle(fontSize: 12, color: Colors.blueGrey))
+        else
+          ..._liveGroups.map((group) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${group.tag} • ${group.type.toUpperCase()}',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 6, children: group.items.map((item) =>
+                ChoiceChip(
+                  label: Text('${item.tag}${item.urlTestDelay == null ? '' : ' • ${item.urlTestDelay} ms'}'),
+                  selected: group.selected == item.tag,
+                  onSelected: group.selectable && connected ? (_) async {
+                    try {
+                      await SingBox.instance.selectOutbound(group.tag, item.tag);
+                      _recordLog('INFO', 'Selected ${item.tag} in proxy group ${group.tag}');
+                    } catch (error) {
+                      _recordLog('ERROR', 'Proxy group selection failed: $error');
+                      if (mounted) showPlusVpnMessage(error.toString());
+                    }
+                  } : null,
+                )).toList()),
+            ]),
           )),
       ])),
       const SizedBox(height: 16),
