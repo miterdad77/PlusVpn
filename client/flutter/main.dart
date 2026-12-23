@@ -871,8 +871,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _proxiesTab(),
       ] else if (_activeTab == 2) ...[
         _profilesTab(),
-      ] else ...[
+      ] else if (_activeTab == 3) ...[
         _toolsTab(),
+      ] else ...[
+        _emptyState(Icons.hub_outlined, tr('VPN Hub', 'مرکز سرویس‌ها'), tr('WARP and Mozilla VPN services will appear here', 'سرویس‌های WARP و Mozilla VPN اینجا اضافه می‌شوند')),
       ],
     ])),
       bottomNavigationBar: SafeArea(
@@ -897,6 +899,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               nav(Icons.language, tr('Proxies','پروکسی‌ها'), 1),
               nav(Icons.description, tr('Profiles','پروفایل‌ها'), 2),
               nav(Icons.work, tr('Tools','ابزارها'), 3),
+              nav(Icons.hub_outlined, tr('VPN Hub','مرکز سرویس‌ها'), 4),
             ]),
           ),
         ),
