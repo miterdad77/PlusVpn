@@ -607,7 +607,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     child: SizedBox(
       width: 164,
-      child: Row(children: [
+      child: Row(
+        textDirection: TextDirection.rtl,
+        children: [
         Icon(icon, size: 18, color: destructive ? const Color(0xFFED1844) : null),
         const SizedBox(width: 8),
         Expanded(child: Text(
