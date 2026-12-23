@@ -1385,7 +1385,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
     child: Scaffold(
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
+      body: SafeArea(child: ListView(padding: EdgeInsets.all(_activeTab == 0 ? 13 : 18), children: [
       if (_activeTab == 0) ...[
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, child: Text(persian ? 'English' : 'فارسی'))),
       dashboardPanel(SizedBox(height: 210, child: Stack(clipBehavior: Clip.none, children: [
@@ -1445,25 +1445,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
-      const SizedBox(height: 10),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 9),
+      const SizedBox(height: 7),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 7),
         Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0), samples: _uploadHistory)), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0), samples: _downloadHistory))]),
       ])),
-      const SizedBox(height: 10),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 9),
+      const SizedBox(height: 7),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 7),
         Row(children: [
           mode(tr('Rule','قوانین'), Icons.list_alt, _clashMode == 'Rule', () => _setClashMode('Rule')),
           mode(tr('Global','جهانی'), Icons.language, _clashMode == 'Global', () => _setClashMode('Global')),
           mode(tr('Direct','مستقیم'), Icons.adjust, _clashMode == 'Direct', () => _setClashMode('Direct')),
         ]),
       ])),
-      const SizedBox(height: 10),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 9),
+      const SizedBox(height: 7),
+      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 7),
         Row(children: [
           Expanded(child: InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => _showDashboardQuickSheet(profiles: true),
-            child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(selectedProfile, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(selectedProfile, style: const TextStyle(fontSize: 16, height: 1.1, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
           )),
           IconButton(tooltip: tr('Quick profile access', 'دسترسی سریع پروفایل‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: true), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
           profileMenu(),
@@ -1476,7 +1476,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count((hasProfile && _profileContent != null ? _extractProxyGroups(_profileContent!, _profileFormat).length : 0).toString(), tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count(_profileRuleCount().toString(), tr('Rules','قوانین'))]),
       ])),
       if (_configurations.isNotEmpty) ...[
-        const SizedBox(height: 10),
+        const SizedBox(height: 7),
         dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: heading(Icons.dns_outlined, tr('Proxies', 'پروکسی‌ها'))),
@@ -1497,7 +1497,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No active proxy', 'پروکسی فعالی نیست'),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                 Text(connected ? tr('Active proxy', 'پروکسی فعال') : tr('Selected proxy', 'پروکسی انتخاب‌شده'),
                   style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
               ])),
@@ -1506,7 +1506,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Icon(connected && _dashboardConfigurationIndex >= 0 ? Icons.check_circle : Icons.radio_button_unchecked, color: connected && _dashboardConfigurationIndex >= 0 ? const Color(0xFF16A765) : const Color(0xFF526DDB), size: 20),
             ]),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
           for (var i = 0; i < _configurations.length; i++)
             if (i != _selectedConfigurationIndex)
               InkWell(
@@ -1830,12 +1830,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final content = profile['content'] ?? '';
     final format = profile['format'] ?? 'yaml';
     try {
-      if (format == 'conf' || format == 'links') return '🌐';
-      final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
-      final configs = _extractConfigurations(decoded);
-      if (configs.isNotEmpty) return _flagEmoji(configs.first['country']);
+      if (format == 'links') {
+        final links = _normalizeShareLinkSubscription(content);
+        if (links != null) {
+          for (final line in links.split('\n')) {
+            final uri = Uri.tryParse(line.trim());
+            final label = uri?.fragment.isNotEmpty == true ? Uri.decodeComponent(uri!.fragment) : (profile['name'] ?? '');
+            final country = _countryFromConfigName(label);
+            if (country != null) return _flagEmoji(country);
+          }
+        }
+      } else if (format != 'conf') {
+        final dynamic decoded = format == 'json' ? jsonDecode(content) : loadYaml(content);
+        final configs = _extractConfigurations(decoded);
+        if (configs.isNotEmpty) {
+          final country = configs.first['country'] ?? _countryFromConfigName(profile['name'] ?? '');
+          return _flagEmoji(country);
+        }
+      }
     } catch (_) {}
-    return '🌐';
+    return _flagEmoji(_countryFromConfigName(profile['name'] ?? ''));
   }
 
   Future<void> _pingSavedProfile(Map<String, String> profile) async {
@@ -2651,14 +2665,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
 
   Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
-  Widget dashboardPanel(Widget child) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.045), blurRadius: 12, offset: const Offset(0,4))]), child: child);
-  Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(24)), child: Text(text));
-  Widget heading(IconData icon, String text) => Row(children: [Icon(icon), const SizedBox(width: 10), Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))]);
+  Widget dashboardPanel(Widget child) => Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))]), child: child);
+  Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)));
+  Widget heading(IconData icon, String text) => Row(children: [Icon(icon, size: 19), const SizedBox(width: 8), Text(text, style: const TextStyle(fontSize: 17, height: 1.1, fontWeight: FontWeight.w700))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
   String _formatTrafficTotal(num value) => value >= 1024 * 1024 * 1024 ? '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB' : value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(1)} MB' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB' : '${value.toStringAsFixed(0)} B';
   Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B', List<double> samples = const []}) => Container(
-    padding: const EdgeInsets.fromLTRB(11, 10, 11, 6),
-    decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(24)),
+    padding: const EdgeInsets.fromLTRB(9, 8, 9, 5),
+    decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(18)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(icon, color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB), size: 20),
@@ -2666,10 +2680,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600))),
       ]),
       const SizedBox(height: 4),
-      Text(value, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+      Text(value, style: const TextStyle(fontSize: 20, height: 1.05, fontWeight: FontWeight.bold)),
       Text('Total $total', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
       const SizedBox(height: 4),
-      SizedBox(height: 28, width: double.infinity,
+      SizedBox(height: 22, width: double.infinity,
         child: CustomPaint(painter: TrafficSparklinePainter(
           color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB),
           samples: List<double>.of(samples),
