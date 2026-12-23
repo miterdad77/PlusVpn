@@ -86,9 +86,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _persistProfile() async {
     try {
       if (hasProfile && _profileContent != null) {
-        final i = _savedProfiles.indexWhere((p) => p['content'] == _profileContent || p['name'] == selectedProfile);
+        final i = _savedProfiles.indexWhere((p) => p['content'] == _profileContent);\n        // Match by exact profile content first. A name-only OR match can overwrite\n        // a different saved profile when users keep multiple profiles with the same name.\n        final matchingName = i < 0 ? _savedProfiles.indexWhere((p) => p['name'] == selectedProfile && p['format'] == _profileFormat) : -1;\n        final targetIndex = i >= 0 ? i : matchingName;
         final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!};
-        if (i >= 0) _savedProfiles[i] = record; else _savedProfiles.add(record);
+        if (targetIndex >= 0) _savedProfiles[targetIndex] = record; else _savedProfiles.add(record);
       }
       await _secureStore.write(key: _profilesSecretKey, value: jsonEncode(_savedProfiles));
       if (hasProfile && _profileContent != null) {
