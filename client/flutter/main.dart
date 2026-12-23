@@ -56,19 +56,6 @@ class _StartupSplashScreenState extends State<StartupSplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const logoSide = 176.0;
-    const baseStyle = TextStyle(
-      fontSize: 25,
-      fontWeight: FontWeight.w800,
-      color: Color(0xFFED1844),
-      letterSpacing: 0,
-    );
-    final measurement = TextPainter(
-      text: const TextSpan(text: 'PlusVPN', style: baseStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final exactLetterSpacing = (logoSide - measurement.width) / 6;
-
     return const Scaffold(
       backgroundColor: Colors.white,
       body: Center(
