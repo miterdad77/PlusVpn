@@ -40,6 +40,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final List<Map<String, String>> _runtimeLogs = [];
   static const FlutterSecureStorage _secureStore = FlutterSecureStorage();
   static const String _profileSecretKey = 'plusvpn.profile.content.v1';
+  static const String _profilesSecretKey = 'plusvpn.profiles.bundle.v1';
+  final List<Map<String, String>> _savedProfiles = [];
   static const String _profileMetaKey = 'plusvpn.profile.metadata.v1';
   static const String _languageKey = 'plusvpn.language.persian';
 
@@ -48,46 +50,88 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final preferences = await SharedPreferences.getInstance();
       final savedLanguage = preferences.getBool(_languageKey);
       final metadataText = preferences.getString(_profileMetaKey);
-      final profileText = await _secureStore.read(key: _profileSecretKey);
+      final bundleText = await _secureStore.read(key: _profilesSecretKey);
+      final legacyContent = await _secureStore.read(key: _profileSecretKey);
+      final metadata = metadataText == null ? null : jsonDecode(metadataText);
+      if (bundleText != null) {
+        final decoded = jsonDecode(bundleText);
+        if (decoded is List) for (final item in decoded) {
+          if (item is Map && item['name'] is String && item['format'] is String && item['content'] is String) {
+            _savedProfiles.add({'name': item['name'], 'format': item['format'], 'content': item['content']});
+          }
+        }
+      }
+      if (_savedProfiles.isEmpty && legacyContent != null && legacyContent.isNotEmpty && metadata is Map) {
+        _savedProfiles.add({'name': metadata['name'] is String ? metadata['name'] as String : 'Saved profile', 'format': metadata['format'] is String ? metadata['format'] as String : 'yaml', 'content': legacyContent});
+      }
       if (!mounted) return;
       setState(() {
         if (savedLanguage != null) persian = savedLanguage;
-        if (metadataText != null && profileText != null && profileText.isNotEmpty) {
-          final metadata = jsonDecode(metadataText);
-          if (metadata is Map) {
-            selectedProfile = (metadata['name'] as String?) ?? 'Saved profile';
-            _profileFormat = (metadata['format'] as String?) ?? 'yaml';
-            _profileContent = profileText;
-            hasProfile = _validateProfile(profileText, _profileFormat);
-            if (hasProfile) _refreshConfigurations(profileText, _profileFormat);
-          }
+        final preferred = metadata is Map && metadata['name'] is String ? metadata['name'] as String : null;
+        final selected = _savedProfiles.where((p) => p['name'] == preferred).firstOrNull ?? (_savedProfiles.isNotEmpty ? _savedProfiles.first : null);
+        if (selected != null) {
+          selectedProfile = selected['name']!; _profileFormat = selected['format']!; _profileContent = selected['content']!;
+          hasProfile = _validateProfile(_profileContent!, _profileFormat);
+          if (hasProfile) _refreshConfigurations(_profileContent!, _profileFormat);
         }
         if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected';
       });
-      _recordLog('INFO', 'Local preferences and saved profile restored');
+      await _persistProfile();
+      _recordLog('INFO', 'Saved profiles restored');
     } catch (error) {
-      if (mounted) {
-        _recordLog('ERROR', 'Could not restore local profile data: $error');
-        showPlusVpnMessage(tr('Could not load saved profile data', 'بازیابی اطلاعات پروفایل ذخیره‌شده ممکن نشد'));
-      }
+      if (mounted) { _recordLog('ERROR', 'Could not restore local profile data: $error'); showPlusVpnMessage(tr('Could not load saved profile data', 'بازیابی اطلاعات پروفایل ذخیره‌شده ممکن نشد')); }
     }
   }
 
   Future<void> _persistProfile() async {
     try {
-      if (!hasProfile || _profileContent == null) {
-        await _secureStore.delete(key: _profileSecretKey);
-        final preferences = await SharedPreferences.getInstance();
-        await preferences.remove(_profileMetaKey);
-        return;
+      if (hasProfile && _profileContent != null) {
+        final i = _savedProfiles.indexWhere((p) => p['content'] == _profileContent || p['name'] == selectedProfile);
+        final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!};
+        if (i >= 0) _savedProfiles[i] = record; else _savedProfiles.add(record);
       }
-      await _secureStore.write(key: _profileSecretKey, value: _profileContent);
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setString(_profileMetaKey, jsonEncode({'name': selectedProfile, 'format': _profileFormat}));
+      await _secureStore.write(key: _profilesSecretKey, value: jsonEncode(_savedProfiles));
+      if (hasProfile && _profileContent != null) {
+        await _secureStore.write(key: _profileSecretKey, value: _profileContent);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_profileMetaKey, jsonEncode({'name': selectedProfile, 'format': _profileFormat}));
+      } else {
+        await _secureStore.delete(key: _profileSecretKey);
+        final prefs = await SharedPreferences.getInstance(); await prefs.remove(_profileMetaKey);
+      }
     } catch (error) {
       _recordLog('ERROR', 'Could not persist profile securely: $error');
       if (mounted) showPlusVpnMessage(tr('Profile changed but secure saving failed', 'پروفایل تغییر کرد اما ذخیره امن ناموفق بود'));
     }
+  }
+
+  Future<void> _switchSavedProfile(Map<String, String> profile) async {
+    if (connected) { showPlusVpnMessage(tr('Disconnect before switching profiles', 'برای تغییر پروفایل ابتدا اتصال را قطع کنید')); return; }
+    setState(() {
+      selectedProfile = profile['name']!; _profileFormat = profile['format']!; _profileContent = profile['content']!;
+      hasProfile = _validateProfile(_profileContent!, _profileFormat); _refreshConfigurations(_profileContent!, _profileFormat);
+    });
+    await _persistProfile();
+    showPlusVpnMessage(tr('Active profile switched', 'پروفایل فعال تغییر کرد'));
+  }
+
+  void _showSavedProfiles() {
+    showModalBottomSheet<void>(context: context, isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .65,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(18), child: Text(tr('Saved profiles', 'پروفایل‌های ذخیره‌شده'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          const Divider(height: 1),
+          Expanded(child: _savedProfiles.isEmpty ? Center(child: Text(tr('No saved profiles', 'پروفایل ذخیره‌شده‌ای نیست'))) :
+            ListView.builder(itemCount: _savedProfiles.length, itemBuilder: (_, i) {
+              final p = _savedProfiles[i]; final active = p['content'] == _profileContent;
+              return ListTile(leading: Icon(active ? Icons.radio_button_checked : Icons.insert_drive_file_outlined),
+                title: Text(p['name']!, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(p['format']!.toUpperCase()),
+                trailing: active ? Text(tr('Active', 'فعال')) : const Icon(Icons.chevron_right),
+                onTap: () { Navigator.pop(ctx); if (!active) _switchSavedProfile(p); });
+            })),
+          Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: () { Navigator.pop(ctx); _showAddProfileOptions(); },
+            icon: const Icon(Icons.add), label: Text(tr('Import another profile', 'وارد کردن پروفایل دیگر')))),
+        ]))));
   }
 
   Future<void> _persistLanguage() async {
@@ -446,9 +490,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
     if (confirmed == true && mounted) {
+      _savedProfiles.removeWhere((p) => p['content'] == _profileContent);
+      final next = _savedProfiles.isNotEmpty ? _savedProfiles.first : null;
       setState(() {
-        hasProfile = false;
-        selectedProfile = tr('No profile selected', 'پروفایلی انتخاب نشده');
+        hasProfile = next != null;
+        selectedProfile = next?['name'] ?? tr('No profile selected', 'پروفایلی انتخاب نشده');
+        _profileFormat = next?['format'] ?? 'yaml';
+        _profileContent = next?['content'];
         _profileContent = null;
         _configurations = [];
         _selectedConfigurationIndex = 0;
@@ -1210,6 +1258,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ]);
 
   Widget _profilesTab() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [Expanded(child: Text('${_savedProfiles.length} ${tr('saved profiles', 'پروفایل ذخیره‌شده')}', style: const TextStyle(color: Colors.blueGrey))), TextButton.icon(onPressed: _showSavedProfiles, icon: const Icon(Icons.swap_horiz), label: Text(tr('Switch profile', 'تغییر پروفایل')))]),
+    const SizedBox(height: 8),
     _sectionHeader(Icons.description_outlined, tr('Profiles', 'پروفایل‌ها'),
       tr('Manage imported connection profiles', 'مدیریت پروفایل‌های اتصال واردشده')),
     const SizedBox(height: 18),
