@@ -45,7 +45,13 @@ jobs:
       - name: Install Android SDK packages required by gomobile
         shell: bash
         run: |
+          # sdkmanager closes stdin after accepting licenses; yes can receive SIGPIPE.
+          # Ignore the producer's broken pipe but preserve sdkmanager's exit status.
+          set +o pipefail
           yes | sdkmanager --licenses
+          sdk_status=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$sdk_status" -eq 0
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
