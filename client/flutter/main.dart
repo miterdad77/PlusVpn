@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -140,7 +141,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final name = (read(['name', 'tag', 'remarks']) ?? 'Config ${i + 1}').toString();
       final metadataCountry = _countryCodeFrom(read(['country_code', 'country', 'countrycode', 'region']));
       final country = metadataCountry ?? _countryFromConfigName(name);
-      result.add({'name': name, if (country != null) 'country': country});
+      final host = read(['server', 'address', 'host', 'ip']);
+      final port = read(['port']);
+      result.add({
+        'name': name,
+        if (country != null) 'country': country,
+        if (host is String && host.trim().isNotEmpty) 'host': host.trim(),
+        if (port != null && int.tryParse(port.toString()) != null) 'port': port.toString(),
+        'ping': '— ms',
+      });
     }
     return result;
   }
@@ -370,6 +379,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (error) {
       if (!mounted) return;
       showPlusVpnMessage(tr('Could not export profile', 'خروجی گرفتن از پروفایل ممکن نشد'));
+    }
+  }
+
+  Future<void> _testConfigurationTcpPing(int index) async {
+    if (index < 0 || index >= _configurations.length) return;
+    final config = _configurations[index];
+    final host = config['host'];
+    final port = int.tryParse(config['port'] ?? '');
+    if (host == null || port == null || port < 1 || port > 65535) {
+      showPlusVpnMessage(tr('No server/port found in this config for a TCP endpoint test', 'آدرس سرور یا پورت معتبر در این کانفیگ برای تست TCP پیدا نشد'));
+      return;
+    }
+    if (mounted) setState(() => config['ping'] = tr('Testing…', 'در حال تست…'));
+    final stopwatch = Stopwatch()..start();
+    try {
+      final socket = await Socket.connect(host, port, timeout: const Duration(seconds: 4));
+      stopwatch.stop();
+      socket.destroy();
+      if (!mounted) return;
+      setState(() => config['ping'] = '${stopwatch.elapsedMilliseconds} ms');
+      showPlusVpnMessage(tr('TCP endpoint responded in ${stopwatch.elapsedMilliseconds} ms', 'پاسخ TCP مقصد در ${stopwatch.elapsedMilliseconds} میلی‌ثانیه دریافت شد'));
+    } on SocketException catch (_) {
+      if (!mounted) return;
+      setState(() => config['ping'] = tr('Failed', 'ناموفق'));
+      showPlusVpnMessage(tr('TCP connection failed for this endpoint', 'اتصال TCP به این مقصد ناموفق بود'));
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() => config['ping'] = tr('Timeout', 'پایان مهلت'));
+      showPlusVpnMessage(tr('TCP test timed out after 4 seconds', 'تست TCP پس از ۴ ثانیه به پایان مهلت رسید'));
     }
   }
 
@@ -767,16 +805,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const Spacer(),
                     Row(children: [
                       Expanded(child: Text(tr('Ping', 'پینگ'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
-                      const Text('— ms', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.blueGrey)),
+                      Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.blueGrey)),
                       IconButton(
                         tooltip: tr('Test ping', 'تست پینگ'),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                         icon: const Icon(Icons.bolt, color: Color(0xFFED1844), size: 20),
-                        onPressed: () => showPlusVpnMessage(tr(
-                          'Ping requires the native proxy engine; no latency value is fabricated.',
-                          'پینگ به موتور بومی پروکسی نیاز دارد؛ عدد تأخیر ساختگی نمایش داده نمی‌شود.')),
+                        onPressed: () => _testConfigurationTcpPing(i),
                       ),
                     ]),
                   ]),
