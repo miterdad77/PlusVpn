@@ -692,7 +692,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           AnimatedContainer(
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
-            width: 140, height: 140,
+            width: (MediaQuery.sizeOf(context).width * .32).clamp(112.0, 124.0).toDouble(),
+            height: (MediaQuery.sizeOf(context).width * .32).clamp(112.0, 124.0).toDouble(),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: const Color(0xFF1677F2),
@@ -705,7 +706,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Material(color: Colors.transparent, child: InkWell(
               customBorder: const CircleBorder(),
               onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : _toggleTunnel,
-              child: Icon(_tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new, color: Colors.white, size: 48),
+              child: Icon(
+                _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
+                color: Colors.white,
+                size: (MediaQuery.sizeOf(context).width * .11).clamp(38.0, 42.0).toDouble(),
+              ),
             )),
           ),
           const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
