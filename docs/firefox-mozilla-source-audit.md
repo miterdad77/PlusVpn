@@ -81,3 +81,21 @@ The next implementation must be a coordinated single-tunnel architecture: add an
 - PlusVpn code changes for native core integration, account UI, or tunnel adapter: not yet implemented in this pass.
 - Android CI build, Mozilla account sign-in, real traffic test, leak/fail-closed test, and update-over-existing-install test: not run in this pass.
 - Mozilla VPN product/runtime integration: still separate and not unlocked by Firefox-account authentication.
+
+
+## Android split-tunneling parity implementation (2026-12-24)
+
+User requested the app-routing section to match Arman VPN's behavior, not its visual design. The PlusVpn Flutter app now has a two-mode Android app split-tunneling editor:
+
+- **Selected apps use VPN:** checked launcher apps are routed through the VPN; the rest connect directly.
+- **Selected apps bypass VPN:** checked apps connect directly; all other listed launcher apps are routed through the VPN.
+- The editor lists installed launchable apps by display label and package name, supports select-all/clear, saves mode and selection locally, applies the computed allow-list through the existing sing-box `setProxyApps` API, and restores those settings at app startup.
+- Native Android MainActivity exposes the launcher app list over a private Flutter MethodChannel. Android manifest adds `QUERY_ALL_PACKAGES` for installed-app discovery.
+
+### Compatibility / scope notes
+
+- This is Android per-app split tunneling; it is not the domain/subnet routing editor and does not change it.
+- It uses the current sing-box VPN allow-list API. Bypass mode is implemented by sending the complement of the checked packages as the VPN allow-list; it is not a native disallow-list feature.
+- Package discovery is based on launchable apps. Android package visibility and store policy may restrict broad app enumeration in Play-distributed builds; the current CI/test APK is sideloaded, and Play policy review is required before store release.
+- The editor prevents applying an empty VPN allow-list because the current engine treats an empty list as “all apps,” which would otherwise invert the intended safety behavior.
+- Code is committed, but Flutter analyzer/Android CI and real-device per-app routing tests have not yet been run in this implementation pass. Do not treat commit presence as tunnel behavior verified on a phone.
