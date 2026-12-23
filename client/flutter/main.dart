@@ -128,6 +128,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showPlusVpnMessage(tr('Active profile switched', 'پروفایل فعال تغییر کرد'));
   }
 
+  void _showDashboardQuickSheet({required bool profiles}) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          height: MediaQuery.sizeOf(sheetContext).height * .62,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(width: 38, height: 4, decoration: BoxDecoration(color: const Color(0xFFD8DDE7), borderRadius: BorderRadius.circular(4))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                child: Row(children: [
+                  Icon(profiles ? Icons.description_outlined : Icons.language, color: const Color(0xFF526DDB)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(profiles ? tr('Quick profile access', 'دسترسی سریع پروفایل‌ها') : tr('Quick proxy access', 'دسترسی سریع پروکسی‌ها'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                ]),
+              ),
+              const Divider(height: 1),
+              Expanded(child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: profiles ? [
+                  ListTile(leading: const Icon(Icons.swap_horiz), title: Text(tr('Switch saved profile', 'انتخاب پروفایل ذخیره‌شده')), subtitle: Text(selectedProfile), onTap: () { Navigator.pop(sheetContext); _showSavedProfiles(); }),
+                  ListTile(leading: const Icon(Icons.add_circle_outline), title: Text(tr('Import profile', 'وارد کردن پروفایل')), onTap: () { Navigator.pop(sheetContext); _showAddProfileOptions(); }),
+                  ListTile(leading: const Icon(Icons.manage_accounts_outlined), title: Text(tr('Open profile manager', 'رفتن به مدیریت پروفایل‌ها')), onTap: () { Navigator.pop(sheetContext); setState(() => _activeTab = 2); }),
+                  if (_savedProfiles.isNotEmpty) ...[
+                    const Divider(),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Saved profiles', 'پروفایل‌های ذخیره‌شده'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
+                    for (final p in _savedProfiles)
+                      ListTile(leading: Icon(p['content'] == _profileContent ? Icons.radio_button_checked : Icons.insert_drive_file_outlined), title: Text(p['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: p['content'] == _profileContent ? Text(tr('Active', 'فعال')) : null, onTap: () { Navigator.pop(sheetContext); if (p['content'] != _profileContent) _switchSavedProfile(p); }),
+                  ],
+                ] : [
+                  ListTile(leading: const Icon(Icons.view_list), title: Text(tr('Open proxy list', 'مشاهده فهرست پروکسی‌ها')), subtitle: Text(tr('${_configurations.length} imported endpoints', '${_configurations.length} اتصال واردشده')), onTap: () { Navigator.pop(sheetContext); setState(() => _activeTab = 1); }),
+                  if (_liveGroups.isNotEmpty) ...[
+                    const Divider(),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Live proxy groups', 'گروه‌های زنده پروکسی'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
+                    for (final group in _liveGroups)
+                      ListTile(leading: const Icon(Icons.hub_outlined), title: Text(group.tag), subtitle: Text('${group.type} · ${group.selected ?? tr('Not selected', 'انتخاب نشده')}'), onTap: () { Navigator.pop(sheetContext); setState(() => _activeTab = 1); }),
+                  ],
+                  if (_configurations.isNotEmpty) ...[
+                    const Divider(),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Imported endpoints', 'اتصال‌های واردشده'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
+                    for (var index = 0; index < _configurations.length; index++)
+                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { setState(() => _selectedConfigurationIndex = index); Navigator.pop(sheetContext); }),
+                  ],
+                ],
+              )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showSavedProfiles() {
     showModalBottomSheet<void>(context: context, isScrollControlled: true,
       builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .65,
