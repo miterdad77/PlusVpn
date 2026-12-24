@@ -154,7 +154,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   Future<void> _restoreLocalData() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final savedLanguage = preferences.getBool(_languageKey);\n      _proxyTestTimeoutMs = preferences.getInt('plusvpn.proxy.test.timeout.ms') ?? 8000;\n      _proxyTestConcurrency = preferences.getInt('plusvpn.proxy.test.concurrency') ?? 4;
+      final savedLanguage = preferences.getBool(_languageKey);
+      _proxyTestTimeoutMs = preferences.getInt('plusvpn.proxy.test.timeout.ms') ?? 8000;
+      _proxyTestConcurrency = preferences.getInt('plusvpn.proxy.test.concurrency') ?? 4;
       // Restore Android split-tunneling rules independently from profile data.
       try {
         final savedApps = preferences.getStringList(_appRoutingPackagesKey);
@@ -388,7 +390,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     if (mounted) setState(() {});
   }
   Future<void> _exportLogs() async {
-    final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('\n');
+    final textData = _runtimeLogs.map((e) => '${e['time']} [${e['level']}] ${e['message']}').join('
+');
     try {
       final path = await FilePicker.platform.saveFile(dialogTitle: tr('Export logs', 'ذخیره گزارش‌ها'), fileName: 'plusvpn-logs.txt', type: FileType.custom, allowedExtensions: ['txt'], bytes: Uint8List.fromList(utf8.encode(textData)));
       if (mounted && path != null) showPlusVpnMessage(tr('Logs exported', 'گزارش‌ها ذخیره شدند'));
@@ -491,7 +494,11 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
   int _activeConfigurationIndex = -1;
-  String _proxySearch = '';\n  String _proxySortMode = 'name';\n  bool _hideUnreachableProxies = false;\n  int _proxyTestTimeoutMs = 8000;\n  int _proxyTestConcurrency = 4;
+  String _proxySearch = '';
+  String _proxySortMode = 'name';
+  bool _hideUnreachableProxies = false;
+  int _proxyTestTimeoutMs = 8000;
+  int _proxyTestConcurrency = 4;
 
   int get _dashboardConfigurationIndex {
     final index = connected ? _activeConfigurationIndex : _selectedConfigurationIndex;
@@ -594,7 +601,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     _activeConfigurationIndex = -1;
     final links = _normalizeShareLinkSubscription(content);
     if (links != null) {
-      _configurations = links.split('\n').map((line) {
+      _configurations = links.split('
+').map((line) {
         final uri = Uri.tryParse(line);
         var name = uri?.fragment.isNotEmpty == true
             ? Uri.decodeComponent(uri!.fragment)
@@ -660,7 +668,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     final format = profile['format'] ?? 'yaml';
     final links = _normalizeShareLinkSubscription(content);
     if (links != null) {
-      return links.split('\n').map((line) {
+      return links.split('
+').map((line) {
         final uri = Uri.tryParse(line);
         var name = uri?.fragment.isNotEmpty == true ? Uri.decodeComponent(uri!.fragment) : '${uri?.scheme.toUpperCase() ?? 'Proxy'} ${uri?.host ?? ''}'.trim();
         var host = uri?.host ?? '';
@@ -751,7 +760,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
   String? _normalizeShareLinkSubscription(String content) {
     List<String> cleanLines(String value) => value
-        .split(RegExp(r'[\r\n]+'))
+        .split(RegExp(r'[\r
+]+'))
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty &&
             !line.startsWith('#') &&
@@ -775,10 +785,12 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     }
 
     final trimmed = content.trim();
-    if (isLinkList(trimmed)) return cleanLines(trimmed).join('\n');
+    if (isLinkList(trimmed)) return cleanLines(trimmed).join('
+');
 
     final decoded = decode(trimmed);
-    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('\n');
+    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('
+');
 
     final decodedLines = <String>[];
     for (final line in cleanLines(trimmed)) {
@@ -790,7 +802,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       if (decodedLine == null || !_isSupportedShareLink(decodedLine)) return null;
       decodedLines.add(decodedLine);
     }
-    return decodedLines.isEmpty ? null : decodedLines.join('\n');
+    return decodedLines.isEmpty ? null : decodedLines.join('
+');
   }
 
   String _detectProfileFormat(String content, {String? extension}) {
@@ -1379,7 +1392,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     // subscription names are identical.
     final normalizedLinks = _normalizeShareLinkSubscription(content);
     if (normalizedLinks != null) {
-      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';
+      format = normalizedLinks.split('\
+').length > 1 ? 'subscription' : 'links';
     }
     final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
@@ -1716,7 +1730,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         _vpnHubTab(),
       ],
     ])),
-        ),\n      bottomNavigationBar: SafeArea(
+        ),
+      bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 7),
@@ -2132,7 +2147,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
                 List<String> splitValues(String value) => value
-                    .split(RegExp(r'[;,\r\n]+'))
+                    .split(RegExp(r'[;,\r
+]+'))
                     .map((item) => item.trim())
                     .where((item) => item.isNotEmpty)
                     .toSet()
@@ -3238,7 +3254,8 @@ class TrafficSparklinePainter extends CustomPainter {
 
   String? _normalizeShareLinkSubscription(String content) {
     List<String> cleanLines(String value) => value
-        .split(RegExp(r'[\r\n]+'))
+        .split(RegExp(r'[\r
+]+'))
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty &&
             !line.startsWith('#') &&
@@ -3262,10 +3279,12 @@ class TrafficSparklinePainter extends CustomPainter {
     }
 
     final trimmed = content.trim();
-    if (isLinkList(trimmed)) return cleanLines(trimmed).join('\n');
+    if (isLinkList(trimmed)) return cleanLines(trimmed).join('
+');
 
     final decoded = decode(trimmed);
-    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('\n');
+    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('
+');
 
     final decodedLines = <String>[];
     for (final line in cleanLines(trimmed)) {
@@ -3277,7 +3296,8 @@ class TrafficSparklinePainter extends CustomPainter {
       if (decodedLine == null || !_isSupportedShareLink(decodedLine)) return null;
       decodedLines.add(decodedLine);
     }
-    return decodedLines.isEmpty ? null : decodedLines.join('\n');
+    return decodedLines.isEmpty ? null : decodedLines.join('
+');
   }
 
   String _detectProfileFormat(String content, {String? extension}) {
@@ -3866,7 +3886,8 @@ class TrafficSparklinePainter extends CustomPainter {
     // subscription names are identical.
     final normalizedLinks = _normalizeShareLinkSubscription(content);
     if (normalizedLinks != null) {
-      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';
+      format = normalizedLinks.split('\
+').length > 1 ? 'subscription' : 'links';
     }
     final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
@@ -4768,7 +4789,8 @@ class TrafficSparklinePainter extends CustomPainter {
       if (format == 'links' || format == 'subscription') {
         final links = _normalizeShareLinkSubscription(content);
         if (links != null) {
-          for (final line in links.split('\n')) {
+          for (final line in links.split('
+')) {
             final uri = Uri.tryParse(line.trim());
             final label = uri?.fragment.isNotEmpty == true ? Uri.decodeComponent(uri!.fragment) : (profile['name'] ?? '');
             final country = _countryFromConfigName(label);
@@ -5092,7 +5114,8 @@ class TrafficSparklinePainter extends CustomPainter {
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
                 List<String> splitValues(String value) => value
-                    .split(RegExp(r'[;,\r\n]+'))
+                    .split(RegExp(r'[;,\r
+]+'))
                     .map((item) => item.trim())
                     .where((item) => item.isNotEmpty)
                     .toSet()
@@ -6207,7 +6230,8 @@ class TrafficSparklinePainter extends CustomPainter {
 
   String? _normalizeShareLinkSubscription(String content) {
     List<String> cleanLines(String value) => value
-        .split(RegExp(r'[\r\n]+'))
+        .split(RegExp(r'[\r
+]+'))
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty &&
             !line.startsWith('#') &&
@@ -6231,10 +6255,12 @@ class TrafficSparklinePainter extends CustomPainter {
     }
 
     final trimmed = content.trim();
-    if (isLinkList(trimmed)) return cleanLines(trimmed).join('\n');
+    if (isLinkList(trimmed)) return cleanLines(trimmed).join('
+');
 
     final decoded = decode(trimmed);
-    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('\n');
+    if (decoded != null && isLinkList(decoded)) return cleanLines(decoded).join('
+');
 
     final decodedLines = <String>[];
     for (final line in cleanLines(trimmed)) {
@@ -6246,7 +6272,8 @@ class TrafficSparklinePainter extends CustomPainter {
       if (decodedLine == null || !_isSupportedShareLink(decodedLine)) return null;
       decodedLines.add(decodedLine);
     }
-    return decodedLines.isEmpty ? null : decodedLines.join('\n');
+    return decodedLines.isEmpty ? null : decodedLines.join('
+');
   }
 
   String _detectProfileFormat(String content, {String? extension}) {
@@ -6835,7 +6862,8 @@ class TrafficSparklinePainter extends CustomPainter {
     // subscription names are identical.
     final normalizedLinks = _normalizeShareLinkSubscription(content);
     if (normalizedLinks != null) {
-      format = normalizedLinks.split('\\n').length > 1 ? 'subscription' : 'links';
+      format = normalizedLinks.split('\
+').length > 1 ? 'subscription' : 'links';
     }
     final existing = _savedProfiles.where((p) => p['content'] == content).firstOrNull;
     final baseName = name.trim().isEmpty ? tr('Imported profile', 'پروفایل واردشده') : name.trim();
@@ -7635,7 +7663,8 @@ class TrafficSparklinePainter extends CustomPainter {
       if (format == 'links' || format == 'subscription') {
         final links = _normalizeShareLinkSubscription(content);
         if (links != null) {
-          for (final line in links.split('\n')) {
+          for (final line in links.split('
+')) {
             final uri = Uri.tryParse(line.trim());
             final label = uri?.fragment.isNotEmpty == true ? Uri.decodeComponent(uri!.fragment) : (profile['name'] ?? '');
             final country = _countryFromConfigName(label);
@@ -7959,7 +7988,8 @@ class TrafficSparklinePainter extends CustomPainter {
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
               FilledButton(onPressed: () async {
                 List<String> splitValues(String value) => value
-                    .split(RegExp(r'[;,\r\n]+'))
+                    .split(RegExp(r'[;,\r
+]+'))
                     .map((item) => item.trim())
                     .where((item) => item.isNotEmpty)
                     .toSet()
