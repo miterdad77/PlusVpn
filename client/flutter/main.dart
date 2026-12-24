@@ -491,7 +491,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
   int _activeConfigurationIndex = -1;
-  String _proxySearch = '';
+  String _proxySearch = '';\n  String _proxySortMode = 'name';\n  bool _hideUnreachableProxies = false;
 
   int get _dashboardConfigurationIndex {
     final index = connected ? _activeConfigurationIndex : _selectedConfigurationIndex;
@@ -1697,104 +1697,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => setState(() => _activeTab = 2), icon: const Icon(Icons.manage_accounts_outlined, size: 16), label: Text(tr('Manage all profiles', 'مدیریت همه پروفایل‌ها'))),
         ])),
       ],
-      if (_configurations.isNotEmpty) ...[
-        const SizedBox(height: 7),
-        dashboardPanel(ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-          leading: const Icon(Icons.tune_rounded, color: Color(0xFFED1945)),
-          title: Text(tr('Proxy controls', 'کنترل‌های پروکسی'), style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(
-            '${_configurations.length} ${tr('servers', 'سرور')} • ${_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No server selected', 'سروری انتخاب نشده')}',
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
-          children: [
-            Wrap(spacing: 7, runSpacing: 7, children: [
-              ChoiceChip(label: Text(tr('Rule', 'قوانین')), avatar: const Icon(Icons.alt_route, size: 16),
-                selected: false, onSelected: connected ? (_) => _setClashMode('Rule') : null),
-              ChoiceChip(label: Text(tr('Global', 'جهانی')), avatar: const Icon(Icons.public, size: 16),
-                selected: false, onSelected: connected ? (_) => _setClashMode('Global') : null),
-              ChoiceChip(label: Text(tr('Direct', 'مستقیم')), avatar: const Icon(Icons.arrow_outward, size: 16),
-                selected: false, onSelected: connected ? (_) => _setClashMode('Direct') : null),
-              ActionChip(avatar: const Icon(Icons.speed, size: 16), label: Text(tr('Test all delays', 'تست پینگ همه')),
-                onPressed: _showMozillaTestInfo),
-            ]),
-            const SizedBox(height: 10),
-            heading(Icons.hub_outlined, tr('Active proxy groups', 'گروه‌های فعال پروکسی')),
-            const SizedBox(height: 6),
-            if (!connected || _liveGroups.isEmpty)
-              Text(tr('Live group selectors appear after the sing-box tunnel starts.', 'انتخاب گروه‌های زنده پس از اتصال موتور sing-box نمایش داده می‌شود.'),
-                style: const TextStyle(fontSize: 11, color: Colors.blueGrey))
-            else
-              ..._liveGroups.map((group) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${group.tag} • ${group.type.toUpperCase()}',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                  const SizedBox(height: 5),
-                  Wrap(spacing: 6, runSpacing: 5, children: group.items.map((item) => ChoiceChip(
-                    label: Text('${item.tag}${item.urlTestDelay == null ? '' : ' • ${item.urlTestDelay} ms'}'),
-                    selected: group.selected == item.tag,
-                    onSelected: group.selectable && connected ? (_) async {
-                      try {
-                        await SingBox.instance.selectOutbound(group.tag, item.tag);
-                        _recordLog('INFO', 'Selected ${item.tag} in proxy group ${group.tag}');
-                      } catch (error) {
-                        _recordLog('ERROR', 'Proxy group selection failed: $error');
-                        if (mounted) showPlusVpnMessage(error.toString());
-                      }
-                    } : null,
-                  )).toList()),
-                ]),
-              )),
-            const Divider(height: 18),
-            Row(children: [
-              Expanded(child: heading(Icons.dns_outlined, tr('All proxy servers', 'همه سرورهای پروکسی'))),
-              Text('${_configurations.length}', style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 6),
-            TextField(
-              onChanged: (value) => setState(() => _proxySearch = value),
-              decoration: InputDecoration(
-                hintText: tr('Search by name or country', 'جست‌وجو بر اساس نام یا کشور'),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF526DDB)),
-                suffixIcon: _proxySearch.isEmpty ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _proxySearch = '')),
-                isDense: true, filled: true, fillColor: const Color(0xFFF3F5FF),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 6),
-            for (var i = 0; i < _configurations.length; i++)
-              if (_configurations[i]['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) ||
-                  (_configurations[i]['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase()))
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _selectConfiguration(i),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 1),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFFF9FAFF), borderRadius: BorderRadius.circular(8)),
-                    child: Row(children: [
-                      CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 25, height: 17),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                      Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0x1FED1945), borderRadius: BorderRadius.circular(5)),
-                        child: Text(_configurations[i]['ping'] ?? '— ms', maxLines: 1, softWrap: false,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFED1945)))),
-                      const SizedBox(width: 4),
-                      Icon(connected && i == _activeConfigurationIndex ? Icons.check_circle :
-                        i == _selectedConfigurationIndex ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: connected && i == _activeConfigurationIndex ? const Color(0xFF16A765) :
-                          i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : Colors.blueGrey, size: 16),
-                    ]),
-                  ),
-                ),
-          ],
-        )),
-      ],
-
       ] else if (_activeTab == 2) ...[
         _profilesTab(),
       ] else if (_activeTab == 3) ...[
@@ -4656,6 +4558,22 @@ class TrafficSparklinePainter extends CustomPainter {
           ),
         ),
         const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: DropdownButtonFormField<String>(
+            value: _proxySortMode,
+            decoration: InputDecoration(labelText: tr('Sort proxies', 'مرتب‌سازی پروکسی‌ها'), isDense: true, filled: true, fillColor: const Color(0xFFF3F5FF), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+            items: [
+              DropdownMenuItem(value: 'name', child: Text(tr('Name A–Z', 'نام A تا Z'))),
+              DropdownMenuItem(value: 'country', child: Text(tr('Country', 'کشور'))),
+              DropdownMenuItem(value: 'ping', child: Text(tr('Lowest latency', 'کمترین تأخیر'))),
+              DropdownMenuItem(value: 'selected', child: Text(tr('Selected first', 'انتخاب‌شده در ابتدا'))),
+            ],
+            onChanged: (value) => setState(() => _proxySortMode = value ?? 'name'),
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: FilterChip(label: Text(tr('Hide unavailable', 'پنهان‌کردن ناموفق‌ها')), selected: _hideUnreachableProxies, onSelected: (value) => setState(() => _hideUnreachableProxies = value), avatar: const Icon(Icons.signal_wifi_connected_no_internet_4, size: 16))),
+        ]),
+        const SizedBox(height: 8),
         if (!_configurations.any((config) => config['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) || (config['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase())))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
@@ -4663,9 +4581,29 @@ class TrafficSparklinePainter extends CustomPainter {
           ),
         Builder(builder: (context) {
           final query = _proxySearch.trim().toLowerCase();
-          final visible = List<int>.generate(_configurations.length, (i) => i).where((i) =>
-            _configurations[i]['name']!.toLowerCase().contains(query) ||
-            (_configurations[i]['country'] ?? '').toLowerCase().contains(query)).toList();
+          final visible = List<int>.generate(_configurations.length, (i) => i).where((i) {
+            final config = _configurations[i];
+            final matches = config['name']!.toLowerCase().contains(query) || (config['country'] ?? '').toLowerCase().contains(query);
+            final pingText = (config['ping'] ?? '').toLowerCase();
+            final unavailable = pingText.isEmpty || pingText.contains('timeout') || pingText.contains('failed') || pingText.contains('ناموفق') || pingText == '— ms';
+            return matches && (!_hideUnreachableProxies || !unavailable);
+          }).toList();
+          visible.sort((a, b) {
+            switch (_proxySortMode) {
+              case 'country': return (_configurations[a]['country'] ?? '').compareTo(_configurations[b]['country'] ?? '');
+              case 'ping':
+                int latency(int i) {
+                  final match = RegExp(r'\d+').firstMatch(_configurations[i]['ping'] ?? '');
+                  return match == null ? 999999 : int.tryParse(match.group(0)!) ?? 999999;
+                }
+                return latency(a).compareTo(latency(b));
+              case 'selected':
+                if (a == _selectedConfigurationIndex) return -1;
+                if (b == _selectedConfigurationIndex) return 1;
+                return _configurations[a]['name']!.compareTo(_configurations[b]['name']!);
+              default: return _configurations[a]['name']!.compareTo(_configurations[b]['name']!);
+            }
+          });
           return GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
