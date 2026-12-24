@@ -3176,22 +3176,48 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     ),
     child: child,
   );
-  Widget dashboardPanel(Widget child) => Container(
-    padding: const EdgeInsets.all(9),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(18),
-      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))],
-    ),
-    child: child,
-  );
+  Widget dashboardPanel(Widget child) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border.all(
+          color: scheme.outlineVariant.withOpacity(
+            Theme.of(context).brightness == Brightness.dark ? .72 : .92,
+          ),
+          width: 1.25,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? .20 : .075,
+            ),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon, size: 19), const SizedBox(width: 8), Text(text, style: const TextStyle(fontSize: 17, height: 1.1, fontWeight: FontWeight.w700))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
   String _formatTrafficTotal(num value) => value >= 1024 * 1024 * 1024 ? '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB' : value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(1)} MB' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB' : '${value.toStringAsFixed(0)} B';
   Widget speedCard(IconData icon, String text, {bool red = false, String value = '0 B/s', String total = '0 B', List<double> samples = const []}) => Container(
     padding: const EdgeInsets.fromLTRB(9, 8, 9, 5),
-    decoration: BoxDecoration(color: const Color(0xFFF0F1FC), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      border: Border.all(
+        color: Theme.of(context).colorScheme.outlineVariant.withOpacity(
+          Theme.of(context).brightness == Brightness.dark ? .70 : .88,
+        ),
+        width: 1,
+      ),
+      borderRadius: BorderRadius.circular(13),
+    ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(icon, color: red ? const Color(0xFFED1844) : const Color(0xFF526DDB), size: 20),
