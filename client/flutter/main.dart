@@ -1738,17 +1738,26 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               onTap: () => _selectConfiguration(i),
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 1),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF9FAFF),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(children: [
-                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 30, height: 20),
-                  const SizedBox(width: 7),
-                  Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                  Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
-                  const SizedBox(width: 5),
+                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 25, height: 17),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0x1FED1945),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(_configurations[i]['ping'] ?? '— ms',
+                      maxLines: 1, softWrap: false,
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFED1945))),
+                  ),
+                  const SizedBox(width: 4),
                   Icon(
                     connected && i == _activeConfigurationIndex
                         ? Icons.check_circle
