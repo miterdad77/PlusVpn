@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -22,15 +23,76 @@ Future<void> main() async {
   runApp(const PlusVpnApp());
 }
 
-class PlusVpnApp extends StatelessWidget {
+final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('harmony');
+final ValueNotifier<ThemeMode> appThemeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
+
+ColorScheme _appColorScheme(Brightness brightness, String palette) {
+  final seed = switch (palette) {
+    'harmony' => const Color(0xFF153B46),
+    'ocean' => const Color(0xFF07333D),
+    'rose' => const Color(0xFFE91D44),
+    'warm' => const Color(0xFFE45B43),
+    'mixed' => const Color(0xFF7558C8),
+    _ => const Color(0xFF2768D8),
+  };
+  final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+  return switch (palette) {
+    'harmony' => base.copyWith(secondary: const Color(0xFF4B91B8), tertiary: const Color(0xFFE16B72), surface: brightness == Brightness.light ? const Color(0xFFF6F2ED) : const Color(0xFF17272D)),
+    'ocean' => base.copyWith(secondary: const Color(0xFF7EB3CC), tertiary: const Color(0xFF418FA9), surface: brightness == Brightness.light ? const Color(0xFFF7FAFC) : const Color(0xFF101F27)),
+    'rose' => base.copyWith(secondary: const Color(0xFFF68CA7), tertiary: const Color(0xFF982E44), surface: brightness == Brightness.light ? const Color(0xFFFAFAFA) : const Color(0xFF21171A)),
+    'warm' => base.copyWith(secondary: const Color(0xFFFF9A45), tertiary: const Color(0xFFB83B52)),
+    'mixed' => base.copyWith(secondary: const Color(0xFFE17B63), tertiary: const Color(0xFF287D9B)),
+    _ => base.copyWith(secondary: const Color(0xFF20A6A6), tertiary: const Color(0xFF7257C8)),
+  };
+}
+
+ThemeData _appTheme(Brightness brightness, String palette) {
+  final scheme = _appColorScheme(brightness, palette);
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    brightness: brightness,
+  );
+}
+
+class PlusVpnApp extends StatefulWidget {
   const PlusVpnApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'PlusVPN', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF526DDB)), scaffoldBackgroundColor: const Color(0xFFF3F5FF)),
-    supportedLocales: const [Locale('en'), Locale('fa')],
-    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-    home: const DashboardScreen(),
+  State<PlusVpnApp> createState() => _PlusVpnAppState();
+}
+
+class _PlusVpnAppState extends State<PlusVpnApp> {
+  @override
+  void initState() {
+    super.initState();
+    _restoreAppearance();
+  }
+
+  Future<void> _restoreAppearance() async {
+    final prefs = await SharedPreferences.getInstance();
+    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'harmony';
+    final mode = prefs.getString('plusvpn.appearance.mode') ?? 'system';
+    appThemeModeNotifier.value = switch (mode) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([appPaletteNotifier, appThemeModeNotifier]),
+    builder: (context, _) => MaterialApp(
+      title: 'PlusVPN',
+      debugShowCheckedModeBanner: false,
+      theme: _appTheme(Brightness.light, appPaletteNotifier.value),
+      darkTheme: _appTheme(Brightness.dark, appPaletteNotifier.value),
+      themeMode: appThemeModeNotifier.value,
+      supportedLocales: const [Locale('en'), Locale('fa')],
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      home: const DashboardScreen(),
+    ),
   );
 }
 
@@ -40,7 +102,8 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _powerPulseController;
   StreamSubscription<SingBoxConnectionStatus>? _tunnelSubscription;
   StreamSubscription<List<SingBoxOutboundGroup>>? _groupsSubscription;
   StreamSubscription<SingBoxConnectionStats>? _statsSubscription;
@@ -283,6 +346,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _powerPulseController = AnimationController(vsync: this, duration: const Duration(seconds: 4));
     _restoreLocalData();
     // The app entry point initializes sing-box before runApp. Keeping this guard
     // also lets widget tests and preview hosts render the UI without native VPN channels.
@@ -329,6 +393,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _tunnelSubscription?.cancel();
     _groupsSubscription?.cancel();
     _statsSubscription?.cancel();
+    _powerPulseController.dispose();
     super.dispose();
   }
 
@@ -1436,32 +1501,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Positioned(left: 30, top: 166, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Run time','زمان اجرا')), Text(_formatSessionDuration(_liveStats?.duration), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22)),
         ])),
-        Positioned(right: 20, top: 52, child: Column(children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeInOut,
-            width: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
-            height: (MediaQuery.sizeOf(context).width * .16).clamp(56.0, 62.0).toDouble(),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF1677F2),
-              boxShadow: [BoxShadow(
-                color: (connected ? const Color(0xFF16A765) : const Color(0xFF526DDB)).withOpacity(connected ? .34 : .18),
-                blurRadius: connected ? 28 : 12,
-                spreadRadius: connected ? 12 : 7,
-              )],
-            ),
-            child: Material(color: Colors.transparent, child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : _toggleTunnel,
-              child: Icon(
-                _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
-                color: Colors.white,
-                size: (MediaQuery.sizeOf(context).width * .055).clamp(19.0, 21.0).toDouble(),
-              ),
-            )),
+        Positioned(right: 8, top: 28, child: Column(children: [
+          AnimatedBuilder(
+            animation: _powerPulseController,
+            builder: (context, _) {
+              final scheme = Theme.of(context).colorScheme;
+              final pulseActive = _powerPulseController.isAnimating;
+              final wave = pulseActive
+                  ? math.sin(_powerPulseController.value * math.pi * 8)
+                  : 0.0;
+              final scale = 1.0 + wave * .035;
+              final stateColor = connected ? scheme.tertiary : scheme.primary;
+              final outer = stateColor.withOpacity(connected ? .20 : .16);
+              final middle = stateColor.withOpacity(connected ? .30 : .25);
+              final inner = stateColor.withOpacity(connected ? .43 : .36);
+              return SizedBox(
+                width: 124,
+                height: 124,
+                child: Stack(alignment: Alignment.center, children: [
+                  Transform.scale(scale: scale, child: Container(
+                    width: 120, height: 120,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: outer),
+                  )),
+                  Transform.scale(scale: 1.0 + wave * .027, child: Container(
+                    width: 104, height: 104,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: middle),
+                  )),
+                  Transform.scale(scale: 1.0 + wave * .019, child: Container(
+                    width: 88, height: 88,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: inner),
+                  )),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: (_tunnelRequestInProgress || !_tunnelStateKnown) ? null : () {
+                        _powerPulseController.forward(from: 0);
+                        _toggleTunnel();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeInOut,
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: connected ? scheme.tertiary : scheme.primary,
+                          boxShadow: [BoxShadow(
+                            color: stateColor.withOpacity(connected ? .34 : .24),
+                            blurRadius: connected ? 24 : 17,
+                            spreadRadius: connected ? 5 : 2,
+                          )],
+                        ),
+                        child: Icon(
+                          _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
+                          color: connected ? scheme.onTertiary : scheme.onPrimary,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              );
+            },
           ),
-          const SizedBox(height: 8), Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)), const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 3),
+          Text(tr('Organization','سازمان‌دهنده'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
       const SizedBox(height: 7),
@@ -1708,8 +1814,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _sectionHeader(IconData icon, String title, String subtitle) =>
     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(width: 44, height: 44,
-        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(14)),
-        child: Icon(icon, color: const Color(0xFF526DDB))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -2337,6 +2443,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _toolsGroup(tr('Settings', 'تنظیمات'), [
       _toolTile(Icons.translate, tr('Language', 'زبان'), tr('Persian / English', 'فارسی / انگلیسی'), () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, trailing: Text(persian ? 'FA' : 'EN', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF526DDB)))),
             _toolTile(Icons.backup_outlined, tr('Backup and restore', 'پشتیبان‌گیری و بازیابی'), tr('Export or restore profiles, language and routing rules', 'خروجی و بازیابی پروفایل‌ها، زبان و قوانین مسیریابی'), _showBackupRestoreDialog),
+      _toolTile(Icons.palette_outlined, tr('Color palette', 'ترکیب رنگ'), tr('Cold, warm or mixed colors', 'رنگ‌های سرد، گرم یا ترکیبی'), _showAppearanceSettingsDialog, trailing: Text(_paletteLabel(), style: const TextStyle(fontWeight: FontWeight.w700))),
+      _toolTile(Icons.dark_mode_outlined, tr('Appearance mode', 'حالت نمایش'), tr('Light, dark or follow system', 'روشن، تاریک یا مطابق سیستم'), _showAppearanceSettingsDialog, trailing: Text(_themeModeLabel(), style: const TextStyle(fontWeight: FontWeight.w700))),
       _toolTile(Icons.settings_outlined, tr('General', 'عمومی'), tr('Notification permission and system VPN preferences', 'مجوز اعلان و تنظیمات سیستمی VPN'), _showGeneralSettingsDialog),
             _toolTile(Icons.developer_mode, tr('Developer mode', 'حالت توسعه‌دهنده'), tr('Core version, platform details and generated config status', 'نسخه هسته، اطلاعات پلتفرم و وضعیت پیکربندی'), _showDeveloperInfoDialog),
     ]),
@@ -2345,6 +2453,134 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _toolTile(Icons.info_outline, tr('About', 'درباره'), tr('Version and project status', 'نسخه و وضعیت پروژه'), () => _showToolDetails('About PlusVPN', 'درباره PlusVPN', 'PlusVPN Flutter client using the sing-box engine for VPN connectivity, routing, proxy groups, traffic statistics and diagnostics.', 'کلاینت Flutter پروژه PlusVPN با موتور sing-box برای اتصال VPN، مسیریابی، گروه‌های پروکسی، آمار ترافیک و عیب‌یابی.')),
     ]),
   ]);
+
+  String _paletteLabel() {
+    final value = appPaletteNotifier.value;
+    return value == 'rose' ? tr('Rose', 'رز') : value == 'warm' ? tr('Warm', 'گرم') : value == 'mixed' ? tr('Mixed', 'ترکیبی') : tr('Cold', 'سرد');
+  }
+
+  String _themeModeLabel() => switch (appThemeModeNotifier.value) {
+    ThemeMode.light => tr('Light', 'روشن'),
+    ThemeMode.dark => tr('Dark', 'تاریک'),
+    _ => tr('System', 'سیستم'),
+  };
+
+  Future<void> _showAppearanceSettingsDialog() async {
+    var palette = appPaletteNotifier.value;
+    var mode = appThemeModeNotifier.value;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr('Appearance', 'ظاهر برنامه')),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Color combination', 'ترکیب رنگ'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'harmony',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Harmonized — cool, warm and neutral', 'هماهنگ — سرد، گرم و خنثی')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFF153B46), Color(0xFFD9C9B9), Color(0xFF4B91B8), Color(0xFF142F45), Color(0xFFE16B72)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'ocean',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Ocean — selected palette', 'اقیانوسی — پالت انتخابی شما')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFF07333D), Color(0xFF7EB3CC), Color(0xFFB7D1E6), Color(0xFF418FA9), Color(0xFF9EAFC8)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'rose',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Rose — selected palette', 'رز — پالت انتخابی شما')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFFE91D44), Color(0xFFFAFAFA), Color(0xFF982E44), Color(0xFFF68CA7), Color(0xFFC3949D)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'cold',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Cold — blue, teal, violet', 'سرد — آبی، فیروزه‌ای، بنفش')),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'warm',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Warm — red, orange, amber', 'گرم — قرمز، نارنجی، کهربایی')),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'mixed',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Mixed — cool and warm', 'ترکیبی — سرد و گرم')),
+                ),
+                const Divider(height: 24),
+                Text(tr('Display mode', 'حالت نمایش'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.light,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('White', 'سفید')),
+                ),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.dark,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('Black', 'سیاه')),
+                ),
+                RadioListTile<ThemeMode>(
+                  contentPadding: EdgeInsets.zero,
+                  value: ThemeMode.system,
+                  groupValue: mode,
+                  onChanged: (v) => setDialogState(() => mode = v ?? mode),
+                  title: Text(tr('Auto', 'خودکار')),
+                ),
+              ],
+            )),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel', 'لغو'))),
+            FilledButton(
+              onPressed: () async {
+                appPaletteNotifier.value = palette;
+                appThemeModeNotifier.value = mode;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('plusvpn.appearance.palette', palette);
+                await prefs.setString('plusvpn.appearance.mode', mode == ThemeMode.light ? 'light' : mode == ThemeMode.dark ? 'dark' : 'system');
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) setState(() {});
+              },
+              child: Text(tr('Apply', 'اعمال')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _toolsGroup(String title, List<Widget> items) => Padding(
     padding: const EdgeInsets.only(bottom: 18),
@@ -2849,9 +3085,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _statTile(String label, String value, IconData icon) => Container(
     padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: const Color(0xFFF3F5FF), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
     child: Row(children: [
-      Icon(icon, color: const Color(0xFF526DDB), size: 21),
+      Icon(icon, color: Theme.of(context).colorScheme.primary, size: 21),
       const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2866,16 +3102,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       leading: Container(width: 42, height: 42,
-        decoration: BoxDecoration(color: const Color(0xFFE9ECFF), borderRadius: BorderRadius.circular(13)),
-        child: Icon(icon, color: const Color(0xFF526DDB))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(13)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary)),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
       trailing: trailing ?? const Icon(Icons.chevron_right, color: Colors.blueGrey),
       onTap: action,
     );
 
-  Widget panel(Widget child) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))]), child: child);
-  Widget dashboardPanel(Widget child) => Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))]), child: child);
+  Widget panel(Widget child) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(30),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 18, offset: const Offset(0,7))],
+    ),
+    child: child,
+  );
+  Widget dashboardPanel(Widget child) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 9, offset: const Offset(0,3))],
+    ),
+    child: child,
+  );
   Widget pill(String text, {Color color = const Color(0xFFE9ECFF)}) => Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)), child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)));
   Widget heading(IconData icon, String text) => Row(children: [Icon(icon, size: 19), const SizedBox(width: 8), Text(text, style: const TextStyle(fontSize: 17, height: 1.1, fontWeight: FontWeight.w700))]);
   String _formatTrafficRate(num value) => value >= 1024 * 1024 ? '${(value / (1024 * 1024)).toStringAsFixed(2)} MB/s' : value >= 1024 ? '${(value / 1024).toStringAsFixed(1)} KB/s' : '${value.toStringAsFixed(0)} B/s';
