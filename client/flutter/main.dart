@@ -2039,22 +2039,24 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: visible.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10,
-              childAspectRatio: 1.48,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: MediaQuery.sizeOf(context).width >= 600 ? 3 : 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: MediaQuery.sizeOf(context).width >= 600 ? 1.62 : 1.58,
             ),
             itemBuilder: (context, tile) {
               final i = visible[tile];
               final selected = i == _selectedConfigurationIndex;
               return InkWell(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(15),
                 onTap: () => setState(() => _selectedConfigurationIndex = i),
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: selected ? const Color(0xFFF9E8EB) : const Color(0xFFF5E9EA),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: selected ? const Color(0xFFED1844) : const Color(0xFFEFE1E4)),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: selected ? const Color(0xFFED1844) : const Color(0xFFDCC9CE)),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -2861,8 +2863,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           builder: (ctx, setDialogState) => AlertDialog(
             title: Text(tr('Split tunneling · Apps', 'اسپلیت تونل · برنامه‌ها')),
             content: SizedBox(
-              width: 440,
-              height: MediaQuery.sizeOf(ctx).height * .62,
+              width: MediaQuery.sizeOf(ctx).width >= 600 ? 560 : MediaQuery.sizeOf(ctx).width * .94,
+              height: MediaQuery.sizeOf(ctx).height * .82,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
