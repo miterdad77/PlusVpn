@@ -1560,7 +1560,18 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.ltr,
     child: Scaffold(
-      body: SafeArea(child: ListView(padding: EdgeInsets.all(_activeTab == 0 ? 13 : 18), children: [
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 320),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final slide = Tween<Offset>(begin: const Offset(.035, 0), end: Offset.zero)
+              .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+          return FadeTransition(opacity: animation, child: SlideTransition(position: slide, child: child));
+        },
+        child: SafeArea(
+          key: ValueKey<int>(_activeTab),
+          child: ListView(padding: EdgeInsets.all(_activeTab == 0 ? 13 : 18), children: [
       if (_activeTab == 0) ...[
       Align(alignment: Alignment.topRight, child: TextButton(onPressed: () { setState(() { persian = !persian; if (!hasProfile) selectedProfile = persian ? 'پروفایلی انتخاب نشده' : 'No profile selected'; }); _persistLanguage(); }, child: Text(persian ? 'English' : 'فارسی'))),
       dashboardPanel(SizedBox(height: 210, child: Stack(clipBehavior: Clip.none, children: [
@@ -1705,7 +1716,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         _vpnHubTab(),
       ],
     ])),
-      bottomNavigationBar: SafeArea(
+        ),\n      bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 7),
@@ -2963,7 +2974,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() => _activeTab = index),
+        onTap: () { if (_activeTab != index) setState(() => _activeTab = index); },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
           child: AnimatedContainer(
