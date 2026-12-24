@@ -2554,12 +2554,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     try {
-      final installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps') ?? [];
+      var showSystemApps = false;
+      List<Map> installed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps', {'includeSystem': showSystemApps}) ?? [];
       final preferences = await SharedPreferences.getInstance();
       final saved = preferences.getStringList(_appRoutingPackagesKey) ?? [];
       var bypassMode = preferences.getBool(_appRoutingModeKey) ?? false;
       final selected = saved.toSet();
-      if (!mounted) return;
+      final searchController = TextEditingController();
+      if (!mounted) { searchController.dispose(); return; }
       final result = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -2587,6 +2589,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : tr('Only checked apps use VPN. All other apps connect directly.', 'فقط برنامه‌های تیک‌خورده از VPN عبور می‌کنند؛ بقیه مستقیم وصل می‌شوند.'),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('Show system apps', 'نمایش برنامه‌های سیستمی')),
+                    subtitle: Text(tr('Include launchable Android system apps in this list', 'برنامه‌های سیستمی قابل اجرا را هم به فهرست اضافه کن')),
+                    value: showSystemApps,
+                    onChanged: (value) async {
+                      showSystemApps = value;
+                      final refreshed = await _appRoutingChannel.invokeListMethod<Map>('getLaunchableApps', {'includeSystem': value}) ?? [];
+                      setDialogState(() {
+                        installed = refreshed;
+                        final visiblePackages = installed.map((a) => a['packageName'] as String).toSet();
+                        selected.removeWhere((p) => !visiblePackages.contains(p));
+                      });
+                    },
+                  ),
+                  TextField(
+                    controller: searchController,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: tr('Search app name or package', 'جستجوی نام برنامه یا شناسه بسته'),
+                      suffixIcon: searchController.text.isEmpty ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () { searchController.clear(); setDialogState(() {}); }),
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
                   Row(children: [
                     TextButton(onPressed: () => setDialogState(() => selected.addAll(installed.map((a) => a['packageName'] as String))), child: Text(tr('Select all', 'انتخاب همه'))),
                     TextButton(onPressed: () => setDialogState(selected.clear), child: Text(tr('Clear', 'پاک کردن انتخاب'))),
@@ -2594,13 +2624,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Text('${selected.length}/${installed.length}'),
                   ]),
                   const Divider(height: 1),
-                  Expanded(child: ListView.builder(
-                    itemCount: installed.length,
+                  Expanded(child: Builder(builder: (_) {
+                    final query = searchController.text.trim().toLowerCase();
+                    final filteredApps = installed.where((app) {
+                      final label = (app['label'] as String? ?? '').toLowerCase();
+                      final packageName = (app['packageName'] as String? ?? '').toLowerCase();
+                      return query.isEmpty || label.contains(query) || packageName.contains(query);
+                    }).toList();
+                    return ListView.builder(
+                    itemCount: filteredApps.length,
                     itemBuilder: (_, i) {
-                      final app = installed[i];
+                      final app = filteredApps[i];
                       final packageName = app['packageName'] as String;
+                      final iconData = app['icon'] as String?;
                       return CheckboxListTile(
                         dense: true,
+                        secondary: iconData != null && iconData.isNotEmpty
+                            ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(base64Decode(iconData), width: 40, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.apps)))
+                            : const Icon(Icons.apps),
                         value: selected.contains(packageName),
                         title: Text(app['label'] as String? ?? packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(packageName, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -2609,7 +2650,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         }),
                       );
                     },
-                  )),
+                  );
+                  })),
                 ],
               ),
             ),
@@ -2620,6 +2662,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       );
+      searchController.dispose();
       if (result == true) {
         final installedPackages = installed.map((a) => a['packageName'] as String).toSet();
         final selectedPackages = selected.intersection(installedPackages);
