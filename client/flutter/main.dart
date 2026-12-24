@@ -297,8 +297,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     const Divider(),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Imported endpoints', 'اتصال‌های واردشده'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
                     for (var index = 0; index < _configurations.length; index++)
-                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { Navigator.pop(sheetContext); _selectConfiguration(index); }),
-                  ],
+                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { Navigator.pop(sheetContext); _selectConfiguration(index); }),                  ],
                 ],
               )),
             ],
@@ -597,8 +596,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             final padded = normalized.padRight((normalized.length + 3) ~/ 4 * 4, '=');
             final decoded = jsonDecode(utf8.decode(base64.decode(padded)));
             if (decoded is Map) {
-              host = (decoded['add'] ?? '').toString();
-              port = (decoded['port'] ?? '').toString();
+              host = (decoded['add'] ?? '').toString();              port = (decoded['port'] ?? '').toString();
               name = (decoded['ps'] ?? name).toString();
             }
           } catch (_) {}
@@ -897,8 +895,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               return uri.toString();
             }
           }
-        }
-      }
+        }      }
     } catch (_) {
       // Invalid content is rejected during import/edit validation.
     }
@@ -1197,8 +1194,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         showPlusVpnMessage(tr('Create a proxy group in the imported profile to group this server.', 'برای گروه‌بندی این سرور، گروه پروکسی را در پروفایل واردشده تعریف کنید.'));
         return;
       case 6:
-        await _exportConfiguration(index);
-        return;
+        await _exportConfiguration(index);        return;
     }
   }
 
@@ -1497,8 +1493,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     controller.dispose();
     if (content == null || content.trim().isEmpty) return;
     final text = content.trim();
-    final format = _detectProfileFormat(text);
-    await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
+    final format = _detectProfileFormat(text);    await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
   }
 
   Future<void> _showAddProfileOptions() async {
@@ -1630,36 +1625,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
-      const SizedBox(height: 7),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.speed, tr('Network speed','سرعت شبکه')), const SizedBox(height: 7),
-        Row(children: [Expanded(child: speedCard(Icons.arrow_upward, tr('Upload','آپلود'), value: _formatTrafficRate(_liveStats?.uploadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.uploadTotal ?? 0), samples: _uploadHistory)), const SizedBox(width: 12), Expanded(child: speedCard(Icons.arrow_downward, tr('Download','دانلود'), red: true, value: _formatTrafficRate(_liveStats?.downloadSpeed ?? 0), total: _formatTrafficTotal(_liveStats?.downloadTotal ?? 0), samples: _downloadHistory))]),
-      ])),
-      const SizedBox(height: 7),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.alt_route, tr('Outbound','اتصال خروجی')), const SizedBox(height: 7),
-        Row(children: [
-          mode(tr('Rule','قوانین'), Icons.list_alt, _clashMode == 'Rule', () => _setClashMode('Rule')),
-          mode(tr('Global','جهانی'), Icons.language, _clashMode == 'Global', () => _setClashMode('Global')),
-          mode(tr('Direct','مستقیم'), Icons.adjust, _clashMode == 'Direct', () => _setClashMode('Direct')),
-        ]),
-      ])),
-      const SizedBox(height: 7),
-      dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading(Icons.description_outlined, tr('Profile','پروفایل')), const SizedBox(height: 7),
-        Row(children: [
-          Expanded(child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => _showDashboardQuickSheet(profiles: true),
-            child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(selectedProfile, style: const TextStyle(fontSize: 16, height: 1.1, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
-          )),
-          IconButton(tooltip: tr('Quick profile access', 'دسترسی سریع پروفایل‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: true), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
-          profileMenu(),
-        ]),
-        Text(tr('Selected profile file','فایل پروفایل انتخاب‌شده')),
-        TextButton.icon(
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          onPressed: importProfile, icon: const Icon(Icons.file_open, size: 18), label: Text(tr('Import profile','وارد کردن پروفایل'))),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [count((hasProfile && _profileContent != null ? _extractProxyGroups(_profileContent!, _profileFormat).length : 0).toString(), tr('Groups','گروه‌ها')), count(_configurations.length.toString(), tr('Proxies','پروکسی‌ها')), count(_profileRuleCount().toString(), tr('Rules','قوانین'))]),
-      ])),
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 7),
         dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1671,20 +1636,20 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           ]),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             decoration: BoxDecoration(
               color: const Color(0xFFF3F5FF),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(children: [
-              CountryFlag(emoji: _flagEmoji(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['country'] : null), width: 46, height: 30),
-              const SizedBox(width: 12),
+              CountryFlag(emoji: _flagEmoji(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['country'] : null), width: 32, height: 21),
+              const SizedBox(width: 7),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No active proxy', 'پروکسی فعالی نیست'),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                 Text(connected ? tr('Active proxy', 'پروکسی فعال') : tr('Selected proxy', 'پروکسی انتخاب‌شده'),
-                  style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                  style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
               ])),
               pill(_dashboardConfigurationIndex >= 0 ? (_configurations[_dashboardConfigurationIndex]['ping'] ?? '— ms') : '— ms'),
               const SizedBox(width: 6),
@@ -1698,19 +1663,19 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => _selectConfiguration(i),
                 child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  margin: const EdgeInsets.symmetric(vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF9FAFF),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(children: [
-                    CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 38, height: 25),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    Text('— ms', style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.radio_button_unchecked, color: Colors.blueGrey, size: 19),
+                    CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 30, height: 20),
+                    const SizedBox(width: 7),
+                    Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                    Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                    const SizedBox(width: 5),
+                    const Icon(Icons.radio_button_unchecked, color: Colors.blueGrey, size: 16),
                   ]),
                 ),
               ),
@@ -1797,8 +1762,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       Row(children: [
         Expanded(child: FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.file_upload_outlined),
           label: Text(tr('Import WARP config', 'وارد کردن کانفیگ WARP')))),
-        const SizedBox(width: 8),
-        Expanded(child: OutlinedButton.icon(onPressed: () => _openExternal('https://one.one.one.one/'),
+        const SizedBox(width: 8),        Expanded(child: OutlinedButton.icon(onPressed: () => _openExternal('https://one.one.one.one/'),
           icon: const Icon(Icons.open_in_new), label: Text(tr('Official WARP', 'WARP رسمی')))),
       ]),
     ])),
@@ -2097,8 +2061,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.blueGrey)),
                       IconButton(
                         tooltip: tr('Test ping', 'تست پینگ'),
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,                        padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                         icon: const Icon(Icons.bolt, color: Color(0xFFED1844), size: 20),
                         onPressed: () => _testConfigurationTcpPing(i),
@@ -2397,8 +2360,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       final bypassDomainsController = TextEditingController(text: rules.bypassDomains.join('; '));
       final bypassSubnetsController = TextEditingController(text: rules.bypassSubnets.join('; '));
       final proxySubnetsController = TextEditingController(text: rules.proxySubnets.join('; '));
-      var blockAds = rules.blockAds;
-      var bypassLan = rules.bypassLan;
+      var blockAds = rules.blockAds;      var bypassLan = rules.bypassLan;
       var mode = rules.mode;
       if (!mounted) return;
       await showDialog<void>(
@@ -2498,6 +2460,11 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       _toolTile(Icons.swap_vert, tr('Requests', 'درخواست‌ها'), tr('Inspect active and recent network connections', 'مشاهده اتصال‌های فعال و اخیر شبکه'), _showConnectionsDialog),
       _toolTile(Icons.memory, tr('Resources', 'منابع'), tr('Refresh routing rule-sets and inspect update results', 'به‌روزرسانی منابع قوانین مسیریابی و مشاهده نتیجه'), _refreshRuleResources),
       _toolTile(Icons.pie_chart_outline, tr('Traffic usage', 'مصرف ترافیک'), tr('Live upload, download and session totals', 'آمار زنده ارسال، دریافت و مصرف نشست'), _showTrafficUsageDialog),
+    ]),
+    _toolsGroup(tr('Dashboard extras', 'امکانات تکمیلی داشبورد'), [
+      _toolTile(Icons.description_outlined, tr('Profile & import', 'پروفایل و واردکردن'), tr('Current profile, profile actions and configuration counts', 'پروفایل فعلی، عملیات پروفایل و تعداد کانفیگ‌ها'), () => _showDashboardQuickSheet(profiles: true)),
+      _toolTile(Icons.speed, tr('Network speed', 'سرعت شبکه'), tr('Live upload and download graphs and totals', 'نمودار زنده و مجموع ارسال و دریافت'), _showTrafficUsageDialog),
+      _toolTile(Icons.alt_route, tr('Outbound mode', 'حالت خروجی'), tr('Rule, Global or Direct mode', 'حالت قوانین، جهانی یا مستقیم'), () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text(tr('Outbound mode', 'حالت خروجی')), content: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(title: Text(tr('Rule', 'قوانین')), onTap: () { Navigator.pop(ctx); _setClashMode('Rule'); }), ListTile(title: Text(tr('Global', 'جهانی')), onTap: () { Navigator.pop(ctx); _setClashMode('Global'); }), ListTile(title: Text(tr('Direct', 'مستقیم')), onTap: () { Navigator.pop(ctx); _setClashMode('Direct'); })])))),
     ]),
     _toolsGroup(tr('Core', 'هسته شبکه'), [
       _toolTile(Icons.vpn_key, tr('Network', 'شبکه'), tr('Engine version and Android VPN system options', 'نسخه موتور و گزینه‌های سیستمی VPN اندروید'), _showNetworkSettingsDialog),
@@ -2697,8 +2664,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(tr('Network engine', 'هسته شبکه')),
+        builder: (ctx) => AlertDialog(          title: Text(tr('Network engine', 'هسته شبکه')),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Platform: $platform'),
             const SizedBox(height: 6),
@@ -2997,8 +2963,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       });
       final path = await FilePicker.platform.saveFile(
         dialogTitle: tr('Export PlusVPN backup', 'خروجی پشتیبان PlusVPN'),
-        fileName: 'plusvpn-backup.json',
-        type: FileType.custom,
+        fileName: 'plusvpn-backup.json',        type: FileType.custom,
         allowedExtensions: ['json'],
         bytes: Uint8List.fromList(utf8.encode(payload)),
       );
@@ -3297,8 +3262,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeInOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(
-              color: active ? indicator : Colors.transparent,
+            decoration: BoxDecoration(              color: active ? indicator : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
