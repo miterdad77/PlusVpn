@@ -1574,15 +1574,17 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 width: 124,
                 height: 124,
                 child: Stack(alignment: Alignment.center, children: [
-                  Transform.scale(scale: scale, child: Container(
+                  // The broad halo gently expands/contracts; the smaller shaded rings
+                  // follow at reduced amplitude to keep the pulse soft and layered.
+                  Transform.scale(scale: 1.0 + wave * .055, child: Container(
                     width: 120, height: 120,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: outer),
                   )),
-                  Transform.scale(scale: 1.0 + wave * .027, child: Container(
+                  Transform.scale(scale: 1.0 + wave * .032, child: Container(
                     width: 104, height: 104,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: middle),
                   )),
-                  Transform.scale(scale: 1.0 + wave * .019, child: Container(
+                  Transform.scale(scale: 1.0 + wave * .018, child: Container(
                     width: 88, height: 88,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: inner),
                   )),
