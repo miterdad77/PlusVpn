@@ -91,8 +91,40 @@ class _PlusVpnAppState extends State<PlusVpnApp> {
       themeMode: appThemeModeNotifier.value,
       supportedLocales: const [Locale('en'), Locale('fa')],
       localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
-      home: const DashboardScreen(),
+      home: const AppStartupSplash(),
     ),
+  );
+}
+
+
+class AppStartupSplash extends StatefulWidget {
+  const AppStartupSplash({super.key});
+  @override
+  State<AppStartupSplash> createState() => _AppStartupSplashState();
+}
+
+class _AppStartupSplashState extends State<AppStartupSplash> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const DashboardScreen()),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Colors.white,
+    body: Center(child: SizedBox(
+      width: 176,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        PlusVpnMark(size: 112),
+        SizedBox(height: 12),
+        SizedBox(width: 112, child: FittedBox(fit: BoxFit.scaleDown, child: Text('PlusVPN', style: TextStyle(color: Color(0xFF202020), fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: .2)))),
+      ]),
+    )),
   );
 }
 
