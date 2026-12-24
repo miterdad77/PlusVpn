@@ -3209,7 +3209,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     }
     try {
       await SingBox.instance.setClashMode(mode);
-      if (mounted) setState(() => _clashMode = mode);
       _recordLog('INFO', 'Routing mode changed to $mode');
     } catch (error) {
       _recordLog('ERROR', 'Could not change routing mode: $error');
