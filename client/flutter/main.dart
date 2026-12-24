@@ -1647,28 +1647,42 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             ]),
           ),
           const SizedBox(height: 7),
+          // Show every imported endpoint in the dashboard list, including the
+          // currently selected or connected one. Selection/connection status is
+          // represented by the trailing icon instead of hiding that row.
           for (var i = 0; i < _configurations.length; i++)
-            if (i != _selectedConfigurationIndex)
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => _selectConfiguration(i),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 1),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF9FAFF),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(children: [
-                    CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 30, height: 20),
-                    const SizedBox(width: 7),
-                    Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                    Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
-                    const SizedBox(width: 5),
-                    const Icon(Icons.radio_button_unchecked, color: Colors.blueGrey, size: 16),
-                  ]),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _selectConfiguration(i),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFF),
+                  borderRadius: BorderRadius.circular(10),
                 ),
+                child: Row(children: [
+                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 30, height: 20),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                  Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                  const SizedBox(width: 5),
+                  Icon(
+                    connected && i == _activeConfigurationIndex
+                        ? Icons.check_circle
+                        : i == _selectedConfigurationIndex
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                    color: connected && i == _activeConfigurationIndex
+                        ? const Color(0xFF16A765)
+                        : i == _selectedConfigurationIndex
+                            ? const Color(0xFF526DDB)
+                            : Colors.blueGrey,
+                    size: 16,
+                  ),
+                ]),
               ),
+            ),
           const SizedBox(height: 4),
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
             onPressed: () => setState(() => _activeTab = 1),
