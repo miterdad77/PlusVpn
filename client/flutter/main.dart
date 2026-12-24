@@ -1617,6 +1617,37 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           const Text('PlusVPN', style: TextStyle(fontWeight: FontWeight.bold)),
         ])),
       ]))),
+      if (_savedProfiles.isNotEmpty) ...[
+        const SizedBox(height: 7),
+        dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: heading(Icons.folder_copy_outlined, tr('Manual profiles & configs', 'پروفایل‌ها و کانفیگ‌های دستی'))),
+            Text('${_savedProfiles.length}', style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 6),
+          Text(tr('Tap a saved profile to load its complete server list below. Then tap a server row to select it; connect to activate, or tap while connected to switch if the engine supports it.', 'برای بارگذاری همه سرورهای هر پروفایل، روی آن بزنید. سپس ردیف سرور را انتخاب کنید؛ برای فعال‌سازی وصل شوید یا هنگام اتصال، در صورت پشتیبانی موتور، روی سرور بزنید تا تغییر کند.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          const SizedBox(height: 6),
+          for (final profile in _savedProfiles)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () { if (profile['content'] != _profileContent) _switchSavedProfile(profile); },
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                decoration: BoxDecoration(color: profile['content'] == _profileContent ? const Color(0xFFE9ECFF) : const Color(0xFFF9FAFF), borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Icon(profile['content'] == _profileContent ? Icons.radio_button_checked : Icons.insert_drive_file_outlined, color: profile['content'] == _profileContent ? const Color(0xFF526DDB) : Colors.blueGrey, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(profile['name'] ?? tr('Manual profile', 'پروفایل دستی'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                  Text((profile['format'] ?? '').toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                  if (profile['content'] == _profileContent) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.check_circle, color: Color(0xFF16A765), size: 16)),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 3),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => setState(() => _activeTab = 2), icon: const Icon(Icons.manage_accounts_outlined, size: 16), label: Text(tr('Manage all profiles', 'مدیریت همه پروفایل‌ها'))),
+        ])),
+      ],
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 7),
         dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
