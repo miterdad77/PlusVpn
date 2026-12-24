@@ -1885,8 +1885,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       var tested = 0;
       await for (final result in SingBox.instance.pingServers(
         _runtimeServerConfigs,
-        concurrency: 4,
-        concurrency: _proxyTestConcurrency,\n        timeout: Duration(milliseconds: _proxyTestTimeoutMs),
+        concurrency: _proxyTestConcurrency,
+        timeout: Duration(milliseconds: _proxyTestTimeoutMs),
       )) {
         final index = _runtimeServerConfigs.indexWhere((server) => server.id == result.serverId);
         if (index >= 0 && index < _configurations.length && mounted) {
