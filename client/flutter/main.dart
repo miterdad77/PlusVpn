@@ -1566,7 +1566,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   ? math.sin(_powerPulseController.value * math.pi * 8)
                   : 0.0;
               final scale = 1.0 + wave * .035;
-              final stateColor = connected ? scheme.tertiary : scheme.primary;
+              final stateColor = const Color(0xFFED1945);
               final outer = stateColor.withOpacity(connected ? .20 : .16);
               final middle = stateColor.withOpacity(connected ? .30 : .25);
               final inner = stateColor.withOpacity(connected ? .43 : .36);
@@ -1601,17 +1601,22 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         height: 76,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: connected ? scheme.tertiary : scheme.primary,
+                          color: const Color(0xFFED1945),
                           boxShadow: [BoxShadow(
                             color: stateColor.withOpacity(connected ? .34 : .24),
                             blurRadius: connected ? 24 : 17,
                             spreadRadius: connected ? 5 : 2,
                           )],
                         ),
-                        child: Icon(
-                          _tunnelRequestInProgress ? Icons.more_horiz : Icons.power_settings_new,
-                          color: connected ? scheme.onTertiary : scheme.onPrimary,
-                          size: 34,
+                        child: _tunnelRequestInProgress
+                            ? Icon(Icons.more_horiz, color: Colors.white, size: 34)
+                            : SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: Stack(alignment: Alignment.center, children: [
+                                  Container(width: 42, height: 12, color: Colors.white),
+                                  Container(width: 12, height: 42, color: Colors.white),
+                                ]),
                         ),
                       ),
                     ),
