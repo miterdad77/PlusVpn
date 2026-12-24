@@ -97,6 +97,7 @@ class _PlusVpnAppState extends State<PlusVpnApp> {
 }
 
 
+// Startup branding: a two-second white splash with the project mark and title.
 class AppStartupSplash extends StatefulWidget {
   const AppStartupSplash({super.key});
   @override
