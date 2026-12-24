@@ -1699,92 +1699,102 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       ],
       if (_configurations.isNotEmpty) ...[
         const SizedBox(height: 7),
-        dashboardPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: heading(Icons.dns_outlined, tr('Proxies', 'پروکسی‌ها'))),
-            IconButton(tooltip: tr('Quick proxy access', 'دسترسی سریع پروکسی‌ها'), onPressed: () => _showDashboardQuickSheet(profiles: false), icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF526DDB))),
-            Text('${_configurations.length} ${tr('available', 'موجود')}',
-              style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w600)),
-          ]),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F5FF),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(children: [
-              CountryFlag(emoji: _flagEmoji(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['country'] : null), width: 32, height: 21),
-              const SizedBox(width: 7),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No active proxy', 'پروکسی فعالی نیست'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                Text(connected ? tr('Active proxy', 'پروکسی فعال') : tr('Selected proxy', 'پروکسی انتخاب‌شده'),
-                  style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
-              ])),
-              pill(_dashboardConfigurationIndex >= 0 ? (_configurations[_dashboardConfigurationIndex]['ping'] ?? '— ms') : '— ms'),
-              const SizedBox(width: 6),
-              Icon(connected && _dashboardConfigurationIndex >= 0 ? Icons.check_circle : Icons.radio_button_unchecked, color: connected && _dashboardConfigurationIndex >= 0 ? const Color(0xFF16A765) : const Color(0xFF526DDB), size: 20),
+        dashboardPanel(ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+          leading: const Icon(Icons.tune_rounded, color: Color(0xFFED1945)),
+          title: Text(tr('Proxy controls', 'کنترل‌های پروکسی'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(
+            '${_configurations.length} ${tr('servers', 'سرور')} • ${_dashboardConfigurationIndex >= 0 ? _configurations[_dashboardConfigurationIndex]['name']! : tr('No server selected', 'سروری انتخاب نشده')}',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          children: [
+            Wrap(spacing: 7, runSpacing: 7, children: [
+              ChoiceChip(label: Text(tr('Rule', 'قوانین')), avatar: const Icon(Icons.alt_route, size: 16),
+                selected: false, onSelected: connected ? (_) => _setClashMode('Rule') : null),
+              ChoiceChip(label: Text(tr('Global', 'جهانی')), avatar: const Icon(Icons.public, size: 16),
+                selected: false, onSelected: connected ? (_) => _setClashMode('Global') : null),
+              ChoiceChip(label: Text(tr('Direct', 'مستقیم')), avatar: const Icon(Icons.arrow_outward, size: 16),
+                selected: false, onSelected: connected ? (_) => _setClashMode('Direct') : null),
+              ActionChip(avatar: const Icon(Icons.speed, size: 16), label: Text(tr('Test all delays', 'تست پینگ همه')),
+                onPressed: _showMozillaTestInfo),
             ]),
-          ),
-          const SizedBox(height: 7),
-          // Show every imported endpoint in the dashboard list, including the
-          // currently selected or connected one. Selection/connection status is
-          // represented by the trailing icon instead of hiding that row.
-          for (var i = 0; i < _configurations.length; i++)
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => _selectConfiguration(i),
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 1),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(children: [
-                  CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 25, height: 17),
-                  const SizedBox(width: 4),
-                  Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1FED1945),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(_configurations[i]['ping'] ?? '— ms',
-                      maxLines: 1, softWrap: false,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFED1945))),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    connected && i == _activeConfigurationIndex
-                        ? Icons.check_circle
-                        : i == _selectedConfigurationIndex
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                    color: connected && i == _activeConfigurationIndex
-                        ? const Color(0xFF16A765)
-                        : i == _selectedConfigurationIndex
-                            ? const Color(0xFF526DDB)
-                            : Colors.blueGrey,
-                    size: 16,
-                  ),
+            const SizedBox(height: 10),
+            heading(Icons.hub_outlined, tr('Active proxy groups', 'گروه‌های فعال پروکسی')),
+            const SizedBox(height: 6),
+            if (!connected || _liveGroups.isEmpty)
+              Text(tr('Live group selectors appear after the sing-box tunnel starts.', 'انتخاب گروه‌های زنده پس از اتصال موتور sing-box نمایش داده می‌شود.'),
+                style: const TextStyle(fontSize: 11, color: Colors.blueGrey))
+            else
+              ..._liveGroups.map((group) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${group.tag} • ${group.type.toUpperCase()}',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const SizedBox(height: 5),
+                  Wrap(spacing: 6, runSpacing: 5, children: group.items.map((item) => ChoiceChip(
+                    label: Text('${item.tag}${item.urlTestDelay == null ? '' : ' • ${item.urlTestDelay} ms'}'),
+                    selected: group.selected == item.tag,
+                    onSelected: group.selectable && connected ? (_) async {
+                      try {
+                        await SingBox.instance.selectOutbound(group.tag, item.tag);
+                        _recordLog('INFO', 'Selected ${item.tag} in proxy group ${group.tag}');
+                      } catch (error) {
+                        _recordLog('ERROR', 'Proxy group selection failed: $error');
+                        if (mounted) showPlusVpnMessage(error.toString());
+                      }
+                    } : null,
+                  )).toList()),
                 ]),
+              )),
+            const Divider(height: 18),
+            Row(children: [
+              Expanded(child: heading(Icons.dns_outlined, tr('All proxy servers', 'همه سرورهای پروکسی'))),
+              Text('${_configurations.length}', style: const TextStyle(fontSize: 12, color: Colors.blueGrey, fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 6),
+            TextField(
+              onChanged: (value) => setState(() => _proxySearch = value),
+              decoration: InputDecoration(
+                hintText: tr('Search by name or country', 'جست‌وجو بر اساس نام یا کشور'),
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF526DDB)),
+                suffixIcon: _proxySearch.isEmpty ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _proxySearch = '')),
+                isDense: true, filled: true, fillColor: const Color(0xFFF3F5FF),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
-          const SizedBox(height: 4),
-          Align(alignment: Alignment.centerRight, child: TextButton.icon(
-            onPressed: () => setState(() => _activeTab = 1),
-            icon: const Icon(Icons.arrow_forward, size: 17),
-            label: Text(tr('Manage proxies', 'مدیریت پروکسی‌ها')),
-          )),
-        ])),
+            const SizedBox(height: 6),
+            for (var i = 0; i < _configurations.length; i++)
+              if (_configurations[i]['name']!.toLowerCase().contains(_proxySearch.trim().toLowerCase()) ||
+                  (_configurations[i]['country'] ?? '').toLowerCase().contains(_proxySearch.trim().toLowerCase()))
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _selectConfiguration(i),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 1),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    decoration: BoxDecoration(color: const Color(0xFFF9FAFF), borderRadius: BorderRadius.circular(8)),
+                    child: Row(children: [
+                      CountryFlag(emoji: _flagEmoji(_configurations[i]['country']), width: 25, height: 17),
+                      const SizedBox(width: 4),
+                      Expanded(child: Text(_configurations[i]['name']!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+                      Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(color: const Color(0x1FED1945), borderRadius: BorderRadius.circular(5)),
+                        child: Text(_configurations[i]['ping'] ?? '— ms', maxLines: 1, softWrap: false,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFED1945)))),
+                      const SizedBox(width: 4),
+                      Icon(connected && i == _activeConfigurationIndex ? Icons.check_circle :
+                        i == _selectedConfigurationIndex ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        color: connected && i == _activeConfigurationIndex ? const Color(0xFF16A765) :
+                          i == _selectedConfigurationIndex ? const Color(0xFF526DDB) : Colors.blueGrey, size: 16),
+                    ]),
+                  ),
+                ),
+          ],
+        )),
       ],
 
-      ] else if (_activeTab == 1) ...[
-        _proxiesTab(),
       ] else if (_activeTab == 2) ...[
         _profilesTab(),
       ] else if (_activeTab == 3) ...[
@@ -1812,7 +1822,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               nav(Icons.dashboard, tr('Dashboard','داشبورد'), 0),
-              nav(Icons.language, tr('Proxies','پروکسی‌ها'), 1),
               nav(Icons.description, tr('Profiles','پروفایل‌ها'), 2),
               nav(Icons.work, tr('Tools','ابزارها'), 3),
               nav(Icons.hub_outlined, tr('VPN Hub','مرکز سرویس‌ها'), 4),
