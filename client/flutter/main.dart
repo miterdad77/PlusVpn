@@ -154,7 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   Future<void> _restoreLocalData() async {
     try {
       final preferences = await SharedPreferences.getInstance();
-      final savedLanguage = preferences.getBool(_languageKey);
+      final savedLanguage = preferences.getBool(_languageKey);\n      _proxyTestTimeoutMs = preferences.getInt('plusvpn.proxy.test.timeout.ms') ?? 8000;\n      _proxyTestConcurrency = preferences.getInt('plusvpn.proxy.test.concurrency') ?? 4;
       // Restore Android split-tunneling rules independently from profile data.
       try {
         final savedApps = preferences.getStringList(_appRoutingPackagesKey);
@@ -491,7 +491,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   List<SingBoxServerConfig> _runtimeServerConfigs = [];
   int _selectedConfigurationIndex = 0;
   int _activeConfigurationIndex = -1;
-  String _proxySearch = '';\n  String _proxySortMode = 'name';\n  bool _hideUnreachableProxies = false;
+  String _proxySearch = '';\n  String _proxySortMode = 'name';\n  bool _hideUnreachableProxies = false;\n  int _proxyTestTimeoutMs = 8000;\n  int _proxyTestConcurrency = 4;
 
   int get _dashboardConfigurationIndex {
     final index = connected ? _activeConfigurationIndex : _selectedConfigurationIndex;
@@ -1001,7 +1001,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       final result = await SingBox.instance.ping(
         _runtimeServerConfigs[index],
         method: tcp ? SingBoxPingMethod.tcp : SingBoxPingMethod.proxyHead,
-        timeout: const Duration(seconds: 12),
+        timeout: Duration(milliseconds: _proxyTestTimeoutMs),
       );
       if (!mounted) return;
       if (result.success) {
@@ -1886,7 +1886,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       await for (final result in SingBox.instance.pingServers(
         _runtimeServerConfigs,
         concurrency: 4,
-        timeout: const Duration(seconds: 8),
+        concurrency: _proxyTestConcurrency,\n        timeout: Duration(milliseconds: _proxyTestTimeoutMs),
       )) {
         final index = _runtimeServerConfigs.indexWhere((server) => server.id == result.serverId);
         if (index >= 0 && index < _configurations.length && mounted) {
@@ -4567,6 +4567,38 @@ class TrafficSparklinePainter extends CustomPainter {
             )).toList()),
           ]),
         )),
+    ])),
+    const SizedBox(height: 14),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.speed, tr('Proxy delay test settings', 'تنظیمات تست تأخیر پروکسی')),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: DropdownButtonFormField<int>(
+          value: _proxyTestTimeoutMs,
+          decoration: InputDecoration(labelText: tr('Probe timeout', 'مهلت تست'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+          items: const [500, 1000, 2000, 5000, 8000].map((ms) => DropdownMenuItem(value: ms, child: Text('${ms} ms'))).toList(),
+          onChanged: (value) async {
+            if (value == null) return;
+            setState(() => _proxyTestTimeoutMs = value);
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setInt('plusvpn.proxy.test.timeout.ms', value);
+          },
+        )),
+        const SizedBox(width: 8),
+        Expanded(child: DropdownButtonFormField<int>(
+          value: _proxyTestConcurrency,
+          decoration: InputDecoration(labelText: tr('Parallel tests', 'تست هم‌زمان'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+          items: const [1, 2, 4, 8].map((count) => DropdownMenuItem(value: count, child: Text('$count'))).toList(),
+          onChanged: (value) async {
+            if (value == null) return;
+            setState(() => _proxyTestConcurrency = value);
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setInt('plusvpn.proxy.test.concurrency', value);
+          },
+        )),
+      ]),
+      const SizedBox(height: 6),
+      Text(tr('Applies to individual and bulk sing-box delay probes. Timeout is per probe, not a hard deadline for the entire batch. Test method and URL remain controlled by the sing-box API in this build.', 'برای تست تکی و گروهی تأخیر sing-box اعمال می‌شود. مهلت مربوط به هر تست است، نه سقف زمانی کل دسته. روش و نشانی تست در این نسخه توسط API موتور sing-box تعیین می‌شود.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey, height: 1.4)),
     ])),
     if (_configurations.isEmpty)
       _emptyState(Icons.public_off, tr('No proxies yet','هنوز پروکسی‌ای وجود ندارد'),
