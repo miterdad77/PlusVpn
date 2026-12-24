@@ -23,11 +23,12 @@ Future<void> main() async {
   runApp(const PlusVpnApp());
 }
 
-final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('ocean');
+final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('harmony');
 final ValueNotifier<ThemeMode> appThemeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 ColorScheme _appColorScheme(Brightness brightness, String palette) {
   final seed = switch (palette) {
+    'harmony' => const Color(0xFF153B46),
     'ocean' => const Color(0xFF07333D),
     'rose' => const Color(0xFFE91D44),
     'warm' => const Color(0xFFE45B43),
@@ -36,6 +37,7 @@ ColorScheme _appColorScheme(Brightness brightness, String palette) {
   };
   final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
   return switch (palette) {
+    'harmony' => base.copyWith(secondary: const Color(0xFF4B91B8), tertiary: const Color(0xFFE16B72), surface: brightness == Brightness.light ? const Color(0xFFF6F2ED) : const Color(0xFF17272D)),
     'ocean' => base.copyWith(secondary: const Color(0xFF7EB3CC), tertiary: const Color(0xFF418FA9), surface: brightness == Brightness.light ? const Color(0xFFF7FAFC) : const Color(0xFF101F27)),
     'rose' => base.copyWith(secondary: const Color(0xFFF68CA7), tertiary: const Color(0xFF982E44), surface: brightness == Brightness.light ? const Color(0xFFFAFAFA) : const Color(0xFF21171A)),
     'warm' => base.copyWith(secondary: const Color(0xFFFF9A45), tertiary: const Color(0xFFB83B52)),
@@ -69,7 +71,7 @@ class _PlusVpnAppState extends State<PlusVpnApp> {
 
   Future<void> _restoreAppearance() async {
     final prefs = await SharedPreferences.getInstance();
-    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'ocean';
+    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'harmony';
     final mode = prefs.getString('plusvpn.appearance.mode') ?? 'system';
     appThemeModeNotifier.value = switch (mode) {
       'light' => ThemeMode.light,
@@ -2479,6 +2481,17 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               children: [
                 Text(tr('Color combination', 'ترکیب رنگ'), style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'harmony',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Harmonized — cool, warm and neutral', 'هماهنگ — سرد، گرم و خنثی')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFF153B46), Color(0xFFD9C9B9), Color(0xFF4B91B8), Color(0xFF142F45), Color(0xFFE16B72)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'ocean',
