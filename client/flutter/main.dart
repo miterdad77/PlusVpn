@@ -23,11 +23,12 @@ Future<void> main() async {
   runApp(const PlusVpnApp());
 }
 
-final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('rose');
+final ValueNotifier<String> appPaletteNotifier = ValueNotifier<String>('ocean');
 final ValueNotifier<ThemeMode> appThemeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 ColorScheme _appColorScheme(Brightness brightness, String palette) {
   final seed = switch (palette) {
+    'ocean' => const Color(0xFF07333D),
     'rose' => const Color(0xFFE91D44),
     'warm' => const Color(0xFFE45B43),
     'mixed' => const Color(0xFF7558C8),
@@ -35,6 +36,7 @@ ColorScheme _appColorScheme(Brightness brightness, String palette) {
   };
   final base = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
   return switch (palette) {
+    'ocean' => base.copyWith(secondary: const Color(0xFF7EB3CC), tertiary: const Color(0xFF418FA9), surface: brightness == Brightness.light ? const Color(0xFFF7FAFC) : const Color(0xFF101F27)),
     'rose' => base.copyWith(secondary: const Color(0xFFF68CA7), tertiary: const Color(0xFF982E44), surface: brightness == Brightness.light ? const Color(0xFFFAFAFA) : const Color(0xFF21171A)),
     'warm' => base.copyWith(secondary: const Color(0xFFFF9A45), tertiary: const Color(0xFFB83B52)),
     'mixed' => base.copyWith(secondary: const Color(0xFFE17B63), tertiary: const Color(0xFF287D9B)),
@@ -67,7 +69,7 @@ class _PlusVpnAppState extends State<PlusVpnApp> {
 
   Future<void> _restoreAppearance() async {
     final prefs = await SharedPreferences.getInstance();
-    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'rose';
+    appPaletteNotifier.value = prefs.getString('plusvpn.appearance.palette') ?? 'ocean';
     final mode = prefs.getString('plusvpn.appearance.mode') ?? 'system';
     appThemeModeNotifier.value = switch (mode) {
       'light' => ThemeMode.light,
@@ -2477,6 +2479,17 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               children: [
                 Text(tr('Color combination', 'ترکیب رنگ'), style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'ocean',
+                  groupValue: palette,
+                  onChanged: (v) => setDialogState(() => palette = v ?? palette),
+                  title: Text(tr('Ocean — selected palette', 'اقیانوسی — پالت انتخابی شما')),
+                  subtitle: Row(children: [
+                    for (final color in const [Color(0xFF07333D), Color(0xFF7EB3CC), Color(0xFFB7D1E6), Color(0xFF418FA9), Color(0xFF9EAFC8)])
+                      Container(width: 25, height: 25, margin: const EdgeInsetsDirectional.only(end: 7), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.black12))),
+                  ]),
+                ),
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'rose',
