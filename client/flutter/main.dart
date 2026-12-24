@@ -139,7 +139,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   final List<double> _downloadHistory = [];
   bool connected = false, persian = false, _tunnelRequestInProgress = false, hasProfile = false;
   bool _tunnelStateKnown = false;
-  String _clashMode = 'Rule';
   int _activeTab = 0;
   final List<Map<String, String>> _runtimeLogs = [];
   static const FlutterSecureStorage _secureStore = FlutterSecureStorage();
@@ -496,20 +495,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       'SOUTH KOREA': 'KR', 'KOREA': 'KR', 'INDIA': 'IN', 'BRAZIL': 'BR',
     };
     return names[upper];
-  }
-
-  int _profileRuleCount() {
-    if (!hasProfile || _profileContent == null || _profileFormat == 'conf' || _profileFormat == 'links' || _profileFormat == 'subscription') return 0;
-    try {
-      final dynamic decoded = _profileFormat == 'json' ? jsonDecode(_profileContent!) : loadYaml(_profileContent!);
-      if (decoded is! Map) return 0;
-      for (final entry in decoded.entries) {
-        if (entry.key.toString().toLowerCase() == 'rules' && entry.value is List) {
-          return (entry.value as List).length;
-        }
-      }
-    } catch (_) {}
-    return 0;
   }
 
   List<Map<String, String>> _extractProxyGroups(String content, String format) {
