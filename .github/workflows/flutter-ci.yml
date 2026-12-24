@@ -53,7 +53,7 @@ jobs:
           cp gradle/wrapper/gradle-wrapper.jar "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
           cp gradle/wrapper/gradle-wrapper.properties "$GITHUB_WORKSPACE/client/flutter/android/gradle/wrapper/"
       - name: Build Android debug APK
-        run: flutter build apk --debug --target=main.dart
+        run: flutter build apk --debug --target=main.dart --build-number "$((100000 + GITHUB_RUN_NUMBER))"
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -61,8 +61,25 @@ jobs:
           path: client/flutter/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare stable Android release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/plusvpn-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/plusvpn-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Stable release signing key configured."
+          else
+            echo "::warning::Release signing secrets are incomplete. This APK uses an ephemeral CI debug key and cannot be guaranteed to upgrade an APK signed by another CI run."
+          fi
       - name: Build Android release APK (test-signed)
-        run: flutter build apk --release --target=main.dart
+        run: flutter build apk --release --target=main.dart --build-number "$((100000 + GITHUB_RUN_NUMBER))"
       - name: Upload Android release APK
         uses: actions/upload-artifact@v4
         with:
