@@ -4534,6 +4534,40 @@ class TrafficSparklinePainter extends CustomPainter {
       Expanded(child: _statTile(tr('Selected','انتخاب‌شده'), _configurations.isEmpty ? '—' : (_selectedConfigurationIndex + 1).toString(), Icons.check_circle_outline)),
     ])),
     const SizedBox(height: 16),
+        const SizedBox(height: 14),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      heading(Icons.alt_route, tr('Routing mode & live proxy groups', 'حالت مسیریابی و گروه‌های فعال پروکسی')),
+      const SizedBox(height: 8),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        ChoiceChip(label: Text(tr('Rule', 'قوانین')), avatar: const Icon(Icons.alt_route, size: 16), selected: false, onSelected: connected ? (_) => _setClashMode('Rule') : null),
+        ChoiceChip(label: Text(tr('Global', 'سراسری')), avatar: const Icon(Icons.public, size: 16), selected: false, onSelected: connected ? (_) => _setClashMode('Global') : null),
+        ChoiceChip(label: Text(tr('Direct', 'مستقیم')), avatar: const Icon(Icons.arrow_outward, size: 16), selected: false, onSelected: connected ? (_) => _setClashMode('Direct') : null),
+      ]),
+      const SizedBox(height: 10),
+      if (!connected || _liveGroups.isEmpty)
+        Text(tr('Live group switching is available when the sing-box tunnel is active and the profile exposes selectable groups.', 'تغییر گروه زنده هنگام فعال‌بودن تونل sing-box و وجود گروه‌های قابل انتخاب در پروفایل در دسترس است.'), style: const TextStyle(fontSize: 11, color: Colors.blueGrey))
+      else
+        ..._liveGroups.map((group) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${group.tag} • ${group.type.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            const SizedBox(height: 5),
+            Wrap(spacing: 6, runSpacing: 5, children: group.items.map((item) => ChoiceChip(
+              label: Text('${item.tag}${item.urlTestDelay == null ? '' : ' • ${item.urlTestDelay} ms'}'),
+              selected: group.selected == item.tag,
+              onSelected: group.selectable && connected ? (_) async {
+                try {
+                  await SingBox.instance.selectOutbound(group.tag, item.tag);
+                  _recordLog('INFO', 'Selected ${item.tag} in proxy group ${group.tag}');
+                } catch (error) {
+                  _recordLog('ERROR', 'Proxy group selection failed: $error');
+                  if (mounted) showPlusVpnMessage(error.toString());
+                }
+              } : null,
+            )).toList()),
+          ]),
+        )),
+    ])),
     if (_configurations.isEmpty)
       _emptyState(Icons.public_off, tr('No proxies yet','هنوز پروکسی‌ای وجود ندارد'),
         tr('Import a YAML or JSON profile to see its proxy list here.', 'برای نمایش فهرست، یک پروفایل YAML یا JSON وارد کنید.'),
