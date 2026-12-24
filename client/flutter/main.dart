@@ -1560,12 +1560,10 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           AnimatedBuilder(
             animation: _powerPulseController,
             builder: (context, _) {
-              final scheme = Theme.of(context).colorScheme;
               final pulseActive = _powerPulseController.isAnimating;
               final wave = pulseActive
                   ? math.sin(_powerPulseController.value * math.pi * 8)
                   : 0.0;
-              final scale = 1.0 + wave * .035;
               final stateColor = const Color(0xFFED1945);
               final outer = stateColor.withOpacity(connected ? .20 : .16);
               final middle = stateColor.withOpacity(connected ? .30 : .25);
