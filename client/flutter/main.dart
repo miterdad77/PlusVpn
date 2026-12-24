@@ -184,7 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         final decoded = jsonDecode(bundleText);
         if (decoded is List) for (final item in decoded) {
           if (item is Map && item['name'] is String && item['format'] is String && item['content'] is String) {
-            _savedProfiles.add({'name': item['name'], 'format': item['format'], 'content': item['content']});
+            _savedProfiles.add({'name': item['name'], 'format': item['format'], 'content': item['content'], if (item['group'] is String) 'group': item['group'] as String});
           }
         }
       }
@@ -220,7 +220,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         if (targetIndex < 0 && previousContent != null) {
           targetIndex = _savedProfiles.indexWhere((p) => p['content'] == previousContent);
         }
-        final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!};
+        final existingGroup = targetIndex >= 0 ? _savedProfiles[targetIndex]['group'] : null;
+        final record = {'name': selectedProfile, 'format': _profileFormat, 'content': _profileContent!, if (existingGroup != null && existingGroup.isNotEmpty) 'group': existingGroup};
         if (targetIndex >= 0) {
           _savedProfiles[targetIndex] = record;
         } else {
@@ -1207,6 +1208,29 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     }
   }
 
+  Future<void> _moveProfileToGroup(Map<String, String> profile) async {
+    final controller = TextEditingController(text: profile['group'] ?? '');
+    final group = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Move to Group', 'انتقال به گروه')),
+        content: TextField(controller: controller, autofocus: true, decoration: InputDecoration(labelText: tr('Group name', 'نام گروه'), hintText: tr('e.g. Work, Travel, Favorites', 'مثلاً کاری، سفر، موردعلاقه'))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel', 'انصراف'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: Text(tr('Save', 'ذخیره'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (group == null || group.isEmpty) return;
+    profile['group'] = group;
+    await _secureStore.write(key: _profilesSecretKey, value: jsonEncode(_savedProfiles));
+    if (mounted) {
+      setState(() {});
+      showPlusVpnMessage(tr('Profile moved to $group', 'پروفایل به گروه $group منتقل شد'));
+    }
+  }
+
   Future<void> _handleProfileAction(int action) async {
     switch (action) {
       case 0:
@@ -1217,6 +1241,10 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         return;
       case 2:
         _copySubscriptionLink();
+        return;
+      case 5:
+        final profile = _savedProfiles.where((p) => p['content'] == _profileContent).firstOrNull;
+        if (profile != null) await _moveProfileToGroup(profile);
         return;
       case 6:
         _exportProfile();
@@ -1259,7 +1287,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
       _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
       _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
-            _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
+      _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to Group'),
+      _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
       _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
       _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
       const PopupMenuItem<int>(
@@ -2163,6 +2192,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   }
 
   Future<void> _handleSavedProfileAction(Map<String, String> profile, int action) async {
+    if (action == 5) { await _moveProfileToGroup(profile); return; }
     final active = profile['content'] == _profileContent;
     if (action == 9) {
       if (active) {
@@ -2212,7 +2242,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(profile['name'] ?? tr('Saved profile', 'پروفایل ذخیره‌شده'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 3),
-                Text('${profile['format'] == 'subscription' ? tr('Subscription · Multiple servers', 'اشتراک · چند سرور') : profile['format'] == 'links' ? tr('Single proxy config', 'کانفیگ تکی پروکسی') : profile['format'] == 'conf' ? 'WireGuard' : profile['format'] == 'json' ? 'sing-box JSON' : 'YAML'}  •  $configs', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+                Text('${profile['group'] == null ? '' : '${profile['group']} · '}${profile['format'] == 'subscription' ? tr('Subscription · Multiple servers', 'اشتراک · چند سرور') : profile['format'] == 'links' ? tr('Single proxy config', 'کانفیگ تکی پروکسی') : profile['format'] == 'conf' ? 'WireGuard' : profile['format'] == 'json' ? 'sing-box JSON' : 'YAML'}  •  $configs', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
               ]),
             )),
             if (active) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.check_circle, color: Color(0xFF16A765), size: 17)),
@@ -2232,6 +2262,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 _profileMenuItem(2, Icons.link, 'کپی لینک اشتراک', 'Copy subscription link'),
                 _profileMenuItem(3, Icons.edit, 'ویرایش', 'Edit'),
                 _profileMenuItem(4, Icons.drive_file_rename_outline, 'تغییر نام', 'Rename'),
+                _profileMenuItem(5, Icons.drive_file_move_outline, 'انتقال به گروه', 'Move to Group'),
                 _profileMenuItem(6, Icons.file_upload_outlined, 'خروجی به عنوان فایل', 'Export as file'),
                 _profileMenuItem(7, Icons.network_ping, 'پینگ TCP', 'TCP ping'),
                 _profileMenuItem(8, Icons.timer_outlined, 'تأخیر واقعی', 'Real delay'),
