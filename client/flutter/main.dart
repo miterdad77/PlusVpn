@@ -297,7 +297,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     const Divider(),
                     Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6), child: Text(tr('Imported endpoints', 'اتصال‌های واردشده'), style: const TextStyle(color: Colors.blueGrey, fontWeight: FontWeight.w700))),
                     for (var index = 0; index < _configurations.length; index++)
-                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { Navigator.pop(sheetContext); _selectConfiguration(index); }),                  ],
+                      ListTile(leading: CountryFlag(emoji: _flagEmoji(_configurations[index]['country']), width: 36, height: 24), title: Text(_configurations[index]['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis), trailing: index == _selectedConfigurationIndex ? const Icon(Icons.check_circle, color: Color(0xFF16A765)) : null, onTap: () { Navigator.pop(sheetContext); _selectConfiguration(index); }),
+                  ],
                 ],
               )),
             ],
@@ -596,7 +597,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             final padded = normalized.padRight((normalized.length + 3) ~/ 4 * 4, '=');
             final decoded = jsonDecode(utf8.decode(base64.decode(padded)));
             if (decoded is Map) {
-              host = (decoded['add'] ?? '').toString();              port = (decoded['port'] ?? '').toString();
+              host = (decoded['add'] ?? '').toString();
+              port = (decoded['port'] ?? '').toString();
               name = (decoded['ps'] ?? name).toString();
             }
           } catch (_) {}
@@ -895,7 +897,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               return uri.toString();
             }
           }
-        }      }
+        }
+      }
     } catch (_) {
       // Invalid content is rejected during import/edit validation.
     }
@@ -1194,7 +1197,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         showPlusVpnMessage(tr('Create a proxy group in the imported profile to group this server.', 'برای گروه‌بندی این سرور، گروه پروکسی را در پروفایل واردشده تعریف کنید.'));
         return;
       case 6:
-        await _exportConfiguration(index);        return;
+        await _exportConfiguration(index);
+        return;
     }
   }
 
@@ -1493,7 +1497,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     controller.dispose();
     if (content == null || content.trim().isEmpty) return;
     final text = content.trim();
-    final format = _detectProfileFormat(text);    await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
+    final format = _detectProfileFormat(text);
+    await _importProfileContent(text, format, tr('Pasted profile', 'پروفایل چسبانده‌شده'));
   }
 
   Future<void> _showAddProfileOptions() async {
@@ -1762,7 +1767,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       Row(children: [
         Expanded(child: FilledButton.icon(onPressed: _showAddProfileOptions, icon: const Icon(Icons.file_upload_outlined),
           label: Text(tr('Import WARP config', 'وارد کردن کانفیگ WARP')))),
-        const SizedBox(width: 8),        Expanded(child: OutlinedButton.icon(onPressed: () => _openExternal('https://one.one.one.one/'),
+        const SizedBox(width: 8),
+        Expanded(child: OutlinedButton.icon(onPressed: () => _openExternal('https://one.one.one.one/'),
           icon: const Icon(Icons.open_in_new), label: Text(tr('Official WARP', 'WARP رسمی')))),
       ]),
     ])),
@@ -2061,7 +2067,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       Text(_configurations[i]['ping'] ?? '— ms', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.blueGrey)),
                       IconButton(
                         tooltip: tr('Test ping', 'تست پینگ'),
-                        visualDensity: VisualDensity.compact,                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                         icon: const Icon(Icons.bolt, color: Color(0xFFED1844), size: 20),
                         onPressed: () => _testConfigurationTcpPing(i),
@@ -2360,7 +2367,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       final bypassDomainsController = TextEditingController(text: rules.bypassDomains.join('; '));
       final bypassSubnetsController = TextEditingController(text: rules.bypassSubnets.join('; '));
       final proxySubnetsController = TextEditingController(text: rules.proxySubnets.join('; '));
-      var blockAds = rules.blockAds;      var bypassLan = rules.bypassLan;
+      var blockAds = rules.blockAds;
+      var bypassLan = rules.bypassLan;
       var mode = rules.mode;
       if (!mounted) return;
       await showDialog<void>(
@@ -2664,7 +2672,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(          title: Text(tr('Network engine', 'هسته شبکه')),
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Network engine', 'هسته شبکه')),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Platform: $platform'),
             const SizedBox(height: 6),
@@ -2963,7 +2972,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       });
       final path = await FilePicker.platform.saveFile(
         dialogTitle: tr('Export PlusVPN backup', 'خروجی پشتیبان PlusVPN'),
-        fileName: 'plusvpn-backup.json',        type: FileType.custom,
+        fileName: 'plusvpn-backup.json',
+        type: FileType.custom,
         allowedExtensions: ['json'],
         bytes: Uint8List.fromList(utf8.encode(payload)),
       );
@@ -3262,7 +3272,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             duration: const Duration(milliseconds: 280),
             curve: Curves.easeInOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(              color: active ? indicator : Colors.transparent,
+            decoration: BoxDecoration(
+              color: active ? indicator : Colors.transparent,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
