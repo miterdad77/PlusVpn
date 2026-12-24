@@ -1301,6 +1301,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             const SizedBox(width: 7),
             Expanded(child: Text(
               label,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
               maxLines: wraps ? 2 : 1,
               softWrap: wraps,
               overflow: TextOverflow.ellipsis,
