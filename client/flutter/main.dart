@@ -117,15 +117,8 @@ class _AppStartupSplashState extends State<AppStartupSplash> {
 
   @override
   Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: Colors.white,
-    body: Center(child: SizedBox(
-      width: 176,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        PlusVpnMark(size: 112),
-        SizedBox(height: 12),
-        SizedBox(width: 112, child: FittedBox(fit: BoxFit.scaleDown, child: Text('PlusVPN', style: TextStyle(color: Color(0xFF202020), fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: .2)))),
-      ]),
-    )),
+    backgroundColor: const Color(0xFFED1945),
+    body: Center(child: PlusVpnMark(size: 260)),
   );
 }
 
@@ -3316,8 +3309,8 @@ class _PlusVpnMarkPainter extends CustomPainter {
     final background = Paint()..color = const Color(0xFFED1844);
     canvas.drawRect(bounds, background);
 
-    final thickness = side * .19;
-    final arm = side * .64;
+    final thickness = side * .146;
+    final arm = side * .467;
     final left = (side - arm) / 2;
     final top = (side - arm) / 2;
     final shadow = Paint()
@@ -3328,7 +3321,7 @@ class _PlusVpnMarkPainter extends CustomPainter {
       ..addRect(Rect.fromLTWH(left, top + (arm - thickness) / 2, arm, thickness))
       ..addRect(Rect.fromLTWH(left + (arm - thickness) / 2, top, thickness, arm));
     canvas.save();
-    canvas.translate(side * .025, side * .035);
+    canvas.translate(side * .018, side * .022);
     canvas.drawPath(cross, shadow);
     canvas.restore();
     canvas.drawPath(cross, white);
